@@ -92,7 +92,7 @@ ollama list
 
 O padrão do código é `qwen2.5:7b`. A variável `OLLAMA_MODEL` permite substituí-lo; se estiver definida no `.env` ou no IntelliJ IDEA, use `qwen2.5:7b` para manter esse modelo. O nome configurado deve coincidir com um modelo instalado na máquina que executa o Ollama.
 
-A triagem possui timeout e fallback por regras. Uma resposta preenchida pela IA ainda pode estar incorreta; o suporte deve conferir a classificação e os avisos de revisão.
+A triagem permite até 60 segundos no total, com limite de leitura HTTP de 55 segundos. Esses prazos podem ser ajustados por `IA_TIMEOUT_MS` e `IA_HTTP_READ_TIMEOUT_MS`, mantendo o HTTP abaixo do prazo total. O envio pelo front-end aguarda até 90 segundos para incluir upload e persistência. O modelo permanece carregado por 15 minutos após a chamada, reduzindo recargas entre atendimentos e mantendo a memória ocupada nesse período. O fallback por regras continua ativo. Uma resposta preenchida pela IA ainda pode estar incorreta; o suporte deve conferir a classificação e os avisos de revisão.
 
 ### 2. Preparar e iniciar a transcrição
 
