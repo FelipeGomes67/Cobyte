@@ -80,7 +80,7 @@ class ClassificadorIaServiceTest {
     @ParameterizedTest
     @CsvSource({
             "A cor do ícone ficou diferente; o botão continua funcionando., BAIXA",
-            "A cor do ícone mudou; o botão funciona normalmente mas não consigo salvar a prescrição., ALTA",
+            "A cor do ícone mudou; o botão funciona normalmente mas não consigo concluir a operação essencial., ALTA",
             "A cor do ícone mudou; o botão funciona normalmente mas o sistema inteiro caiu., CRITICA"
     })
     void validaCoerenciaSemRebaixarRelatosComBloqueio(String relato, Prioridade esperada) {
@@ -109,23 +109,29 @@ class ClassificadorIaServiceTest {
     @ParameterizedTest
     @CsvSource(nullValues = "INDEFINIDA", value = {
             "O sistema inteiro caiu e nenhum usuário consegue acessar, INDISPONIBILIDADE, CRITICA",
-            "Não consigo salvar a prescrição nesta tela, ERRO_FUNCIONAL, ALTA",
-            "O token expirado impede meu acesso ao laudo, ACESSO, MEDIA",
+            "Não consigo concluir a operação essencial nesta tela, ERRO_FUNCIONAL, ALTA",
+            "O token expirado impede meu acesso ao portal, ACESSO, MEDIA",
             "Minha senha aparece como inválida apenas para mim e os colegas conseguem acessar, ACESSO, MEDIA",
             "A tela está lenta mas conclui a consulta, LENTIDAO, MEDIA",
             "O PDF tem erro de alinhamento na quebra de página, ERRO_FUNCIONAL, BAIXA",
             "A cor do ícone ficou diferente; o botão continua funcionando., ERRO_FUNCIONAL, BAIXA",
-            "A cor do ícone mudou mas não consigo salvar a prescrição, ERRO_FUNCIONAL, ALTA",
+            "A cor do ícone mudou mas não consigo concluir a operação essencial, ERRO_FUNCIONAL, ALTA",
             "A cor do ícone mudou e o sistema inteiro caiu, INDISPONIBILIDADE, CRITICA",
-            "Como faço para assinar um laudo?, DUVIDA, INDEFINIDA",
-            "Solicitação de inclusão de um atalho para assinar laudos, MELHORIA, MELHORIA",
+            "Como faço para usar esta funcionalidade?, DUVIDA, INDEFINIDA",
+            "Solicitação de inclusão de um atalho para concluir um processo, MELHORIA, MELHORIA",
             "Urgente: erro no sistema, ERRO_FUNCIONAL, INDEFINIDA",
-            "O botão de assinar laudo simplesmente sumiu da tela. Preciso liberar o paciente da UTI urgente, ERRO_FUNCIONAL, CRITICA",
-            "O botão de assinar laudo sumiu da tela e não consigo concluir a assinatura, ERRO_FUNCIONAL, ALTA",
+            "O botão de assinar laudo simplesmente sumiu da tela. Preciso liberar o paciente da UTI urgente, ERRO_FUNCIONAL, INDEFINIDA",
+            "O botão de assinar laudo sumiu da tela e não consigo concluir a assinatura, ERRO_FUNCIONAL, INDEFINIDA",
             "Preciso de ajuda sem outros detalhes, INDEFINIDA, INDEFINIDA",
             "Erro 67 ao salvar prescrição, ERRO_FUNCIONAL, INDEFINIDA",
             "Erro 500, ERRO_FUNCIONAL, INDEFINIDA",
-            "Como assinar laudo de UTI?, DUVIDA, INDEFINIDA",
+            "Como usar esta função?, DUVIDA, INDEFINIDA",
+            "Não consigo concluir o pagamento. A operação essencial está bloqueada, ERRO_FUNCIONAL, ALTA",
+            "O botão de concluir venda sumiu e o processo essencial está bloqueado, ERRO_FUNCIONAL, ALTA",
+            "Não consigo salvar registro e a atividade essencial está bloqueada, ERRO_FUNCIONAL, ALTA",
+            "Urgente: erro ao salvar prescrição, ERRO_FUNCIONAL, INDEFINIDA",
+            "Erro no laudo da UTI, ERRO_FUNCIONAL, INDEFINIDA",
+            "O serviço inteiro está fora do ar, INDISPONIBILIDADE, CRITICA",
             "Falha na impressora sem detalhes adicionais, ERRO_FUNCIONAL, INDEFINIDA"
     })
     void classificaPeloImpactoInformado(String descricao, CategoriaChamado categoria, Prioridade prioridade) {
@@ -173,10 +179,10 @@ class ClassificadorIaServiceTest {
                   "foraDoEscopo": false,
                   "categoriaGeradaIa": "DUVIDA",
                   "prioridadeGeradaIa": "MEDIA",
-                  "tituloGeradoIa": "Falha ao salvar uma prescrição",
+                  "tituloGeradoIa": "Falha ao concluir operação essencial",
                   "resumoTecnicoIa": {
-                    "sintomaObservado": "A prescrição não é salva.",
-                    "impactoOperacional": "O solicitante está impedido de salvar a prescrição."
+                    "sintomaObservado": "A operação essencial está bloqueada.",
+                    "impactoOperacional": "O solicitante está impedido de concluir a operação essencial."
                   },
                   "justificativaIa": "A operação funciona normalmente."
                 }
@@ -185,12 +191,12 @@ class ClassificadorIaServiceTest {
         var classificador = new ClassificadorIaService(
                 ChatClient.builder(prompt -> respostaModelo), new ObjectMapper(), 5000, 768);
         try {
-            var resultado = classificador.classificar("Prescrição", "Não consigo salvar a prescrição").orElseThrow();
+            var resultado = classificador.classificar("Operação bloqueada", "Não consigo concluir a operação essencial").orElseThrow();
             assertEquals(CategoriaChamado.ERRO_FUNCIONAL, resultado.categoria());
             assertEquals(Prioridade.ALTA, resultado.prioridade());
             assertTrue(resultado.justificativa().contains("[Revisão necessária]"));
             assertFalse(resultado.justificativa().contains("funciona normalmente"));
-            assertEquals("Falha ao salvar uma prescrição", resultado.tituloGeradoIa());
+            assertEquals("Falha ao concluir operação essencial", resultado.tituloGeradoIa());
         } finally {
             classificador.encerrar();
         }

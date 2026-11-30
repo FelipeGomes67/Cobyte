@@ -333,7 +333,7 @@ class CobyteApiApplicationTests {
             http.perform(multipart(rota).file(dados).file(arquivo).servletPath(rota)
                             .header("Authorization", bearer(autor)))
                     .andExpect(status().isCreated())
-                    .andExpect(jsonPath("$.protocolo", matchesPattern("^LAB-(?:[A-Z0-9]{4}-){2}[A-Z0-9]{4}$")));
+                    .andExpect(jsonPath("$.protocolo", matchesPattern("^COB-(?:[A-Z0-9]{4}-){2}[A-Z0-9]{4}$")));
         }
 
         var novos = chamados.findBySolicitanteIdAndEmpresaIdOrderByAbertoEmDesc(autor.getId(), empresa.getId())
@@ -839,6 +839,17 @@ class CobyteApiApplicationTests {
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.responsavelId").value(tecnicoB.getId().intValue()));
         assertEquals(0, notificacoes.countByUsuarioIdAndLidaFalse(tecnicoA.getId()));
         org.junit.jupiter.api.Assertions.assertTrue(notificacoes.countByUsuarioIdAndLidaFalse(tecnicoB.getId()) > 0);
+    }
+
+    @Test
+    void rotasExperimentaisLegadasNaoPermitemInferenciaParalela() throws Exception {
+        var admin = usuario("admin-legado", PerfilUsuario.ADMIN, empresa("00000000000215"));
+        http.perform(get("/api/ai/generate").header("Authorization", bearer(admin)))
+                .andExpect(status().isForbidden());
+        http.perform(post("/api/ai/classificar-chamado").header("Authorization", bearer(admin))
+                .contentType("application/json").content("{\"descricao\":\"Uma falha técnica\"}"))
+                .andExpect(status().isForbidden());
+        org.mockito.Mockito.verifyNoInteractions(classificador);
     }
 
     private Empresa empresa(String cnpj) {
