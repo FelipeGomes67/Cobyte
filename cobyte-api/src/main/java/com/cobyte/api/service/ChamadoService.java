@@ -1,5 +1,6 @@
 package com.cobyte.api.service;
 
+import com.cobyte.api.dto.ContextoTriagemEmpresa;
 import com.cobyte.api.dto.response.ChamadoResponse;
 import com.cobyte.api.exception.ResourceNotFoundException;
 import com.cobyte.api.dto.request.AbrirChamadoRequest;
@@ -177,23 +178,26 @@ public class ChamadoService {
         exigirSolicitanteCliente(buscarUsuario(solicitanteId));
 
         // ETAPA 1 (Transação DB): Salva o chamado inicial e envia os anexos para obter o chamadoId
-        Long chamadoId = tx.execute(status -> {
+        var abertura = tx.execute(status -> {
             Long id = criarChamado(solicitanteId, req);
             arquivos.forEach(arquivo -> anexos.enviar(id, solicitanteId, arquivo));
             if (audio != null) anexos.enviarAudio(id, solicitanteId, audio);
-            return id;
+            var chamado = chamadoRepository.findById(id).orElseThrow();
+            return new AberturaTriagem(id, ContextoTriagemEmpresa.from(chamado.getEmpresa()));
         });
+        Long chamadoId = abertura.chamadoId();
+        var contexto = abertura.contexto();
 
         // ETAPA 2 (Fora da Transação): Executa a chamada do classificador IA
-        final Optional<ClassificacaoIaResultadoReponse> ia = triarComIa(req);
+        final Optional<ClassificacaoIaResultadoReponse> ia = triarComIa(req, contexto);
 
         // ETAPA 3 (Transação DB): Grava prioridade, categoria, SLA e salva a entidade ClassificacaoIa
         try {
-            return tx.execute(status -> aplicarClassificacao(chamadoId, ia));
+            return tx.execute(status -> aplicarClassificacao(chamadoId, ia, contexto));
         } catch (Exception e) {
             log.error("Erro ao aplicar classificação no chamado {}: {}. Tentando triagem padrão.", chamadoId, e.getMessage(), e);
             try {
-                return tx.execute(status -> aplicarClassificacao(chamadoId, Optional.of(respostaPadraoIa())));
+                return tx.execute(status -> aplicarClassificacao(chamadoId, Optional.of(respostaPadraoIa()), contexto));
             } catch (Exception e2) {
                 log.error("Triagem padrão também falhou no chamado {}: {}. Aplicando classificação mínima.", chamadoId, e2.getMessage(), e2);
                 return tx.execute(status -> {
@@ -204,9 +208,12 @@ public class ChamadoService {
         }
     }
 
-    /** Executa a triagem fora de transação, respeitando cobyte.ia.timeout-ms; nunca lança, sempre devolve um resultado. */
-    private Optional<ClassificacaoIaResultadoReponse> triarComIa(AbrirChamadoRequest req) {
-        return classificador.classificar(req.titulo(), req.descricao());
+    private record AberturaTriagem(Long chamadoId, ContextoTriagemEmpresa contexto) {}
+
+    /** Executa a triagem fora de transação, respeitando cobyte.ia.timeout-ms e normalizando resposta ausente. */
+    private Optional<ClassificacaoIaResultadoReponse> triarComIa(AbrirChamadoRequest req, ContextoTriagemEmpresa contexto) {
+        return classificador.classificar(req.titulo(), req.descricao(), contexto)
+                .or(() -> Optional.of(respostaPadraoIa()));
     }
 
     private ClassificacaoIaResultadoReponse respostaPadraoIa() {
@@ -474,8 +481,11 @@ public class ChamadoService {
         }
     }
 
-    private ChamadoResponse aplicarClassificacao(Long chamadoId, Optional<ClassificacaoIaResultadoReponse> ia) {
+    private ChamadoResponse aplicarClassificacao(Long chamadoId, Optional<ClassificacaoIaResultadoReponse> ia,
+                                               ContextoTriagemEmpresa contexto) {
         Chamado chamado = chamadoRepository.findParaAvaliacao(chamadoId).orElseThrow();
+        if (!chamado.getEmpresa().getId().equals(contexto.empresaId()))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Empresa do chamado alterada durante a triagem");
         if (chamado.getStatus().finalizado()) return toResponse(chamado);
 
         if (chamado.getStatus() == StatusChamado.ABERTO && ia.isPresent() && ia.get().foraDoEscopo()
@@ -491,7 +501,9 @@ public class ChamadoService {
             chamado.setPrazoPrimeiraResposta(null);
             chamado.setPrazoResolucao(null);
             classificacaoIaRepository.save(ClassificacaoIa.builder().chamado(chamado)
-                    .justificativa(resultado.justificativa()).modelo(modeloIa).build());
+                    .justificativa(resultado.justificativa()).modelo(modeloIa)
+                    .versaoPrompt(ClassificadorIaService.VERSAO_PROMPT)
+                    .versaoContextoEmpresa(contexto.versao()).resumoContextoEmpresa(contexto.resumo()).build());
             historicoRepository.save(HistoricoChamado.builder().chamado(chamado).usuario(null)
                     .valorAnterior(StatusChamado.ABERTO.codigo()).valorNovo(StatusChamado.CANCELADO.codigo())
                     .observacao(motivo).build());
@@ -523,6 +535,8 @@ public class ChamadoService {
                 .justificativa(r.justificativa() != null && !r.justificativa().isBlank()
                         ? r.justificativa() : "Classificação automática padrão.")
                 .modelo(modeloIa)
+                .versaoPrompt(ClassificadorIaService.VERSAO_PROMPT)
+                .versaoContextoEmpresa(contexto.versao()).resumoContextoEmpresa(contexto.resumo())
                 .tituloGeradoIa(r.tituloGeradoIa())
                 .sintomaObservadoIa(r.resumoTecnicoIa()==null?null:r.resumoTecnicoIa().sintomaObservado())
                 .impactoOperacionalIa(r.resumoTecnicoIa()==null?null:r.resumoTecnicoIa().impactoOperacional())

@@ -1,4 +1,5 @@
 package com.cobyte.api.service;
+import com.cobyte.api.dto.ContextoTriagemEmpresa;
 import com.cobyte.api.dto.response.*;
 import com.cobyte.api.model.entity.*;
 import com.cobyte.api.model.enums.*;
@@ -29,16 +30,18 @@ public class TriagemService {
         });
     }
     public TriagemResponse reclassificar(Long id, Long usuarioId) {
-        String[] entrada = tx.execute(s -> {
+        var entrada = tx.execute(s -> {
             var chamado = buscarChamado(id);
             validar(chamado, usuarioId);
-            return new String[]{chamado.getTitulo(), chamado.getDescricao()};
+            return new EntradaTriagem(chamado.getTitulo(), chamado.getDescricao(), ContextoTriagemEmpresa.from(chamado.getEmpresa()));
         });
-        var r=classificador.classificar(entrada[0],entrada[1])
+        var r=classificador.classificar(entrada.titulo(), entrada.descricao(), entrada.contexto())
                 .orElseThrow(()->new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"IA indisponível ou resposta inválida; sugestões anteriores preservadas"));
         return tx.execute(s->{
             var c=chamados.findParaAvaliacao(id).orElseThrow(()->new ResourceNotFoundException("Chamado não encontrado"));
             validar(c, usuarioId);
+            if (!c.getEmpresa().getId().equals(entrada.contexto().empresaId()))
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Empresa do chamado alterada durante a triagem");
             var ia=classificacoes.findByChamadoId(id).orElseGet(()->ClassificacaoIa.builder().chamado(c).build());
             // Atualiza a classificação do chamado se não possuía categoria ou se usava triagem de fallback inicial
             boolean eraFallback = ia.getJustificativa() != null && (
@@ -52,6 +55,9 @@ public class TriagemService {
             ia.setSintomaObservadoIa(r.resumoTecnicoIa()==null?null:r.resumoTecnicoIa().sintomaObservado());
             ia.setImpactoOperacionalIa(r.resumoTecnicoIa()==null?null:r.resumoTecnicoIa().impactoOperacional());
             ia.setJustificativa(r.justificativa()); ia.setModelo(modelo); ia.setClassificadaEm(LocalDateTime.now());
+            ia.setVersaoPrompt(ClassificadorIaService.VERSAO_PROMPT);
+            ia.setVersaoContextoEmpresa(entrada.contexto().versao());
+            ia.setResumoContextoEmpresa(entrada.contexto().resumo());
             if (c.getStatus() == StatusChamado.EM_ANALISE && ia.getPrioridadeFinal() == null && ia.getCategoriaFinal() == null
                     && (c.getCategoriaPersonalizada() == null && (c.getCategoria() == null || eraFallback))) {
                 c.setCategoria(r.categoria());
@@ -63,6 +69,8 @@ public class TriagemService {
             return TriagemResponse.from(classificacoes.save(ia));
         });
     }
+    private record EntradaTriagem(String titulo, String descricao, ContextoTriagemEmpresa contexto) {}
+
     private Chamado buscarChamado(Long id) { return chamados.findById(id).orElseThrow(()->new ResourceNotFoundException("Chamado não encontrado")); }
     private void validar(Chamado c, Long usuarioId) {
         var usuario = usuarios.findById(usuarioId)
