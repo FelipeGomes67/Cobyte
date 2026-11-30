@@ -16,12 +16,14 @@ CREATE TABLE usuario (
     versao_sessao UUID,
     perfil VARCHAR(20) NOT NULL,
     empresa_id BIGINT REFERENCES empresa(id),
+    aprovado BOOLEAN NOT NULL DEFAULT FALSE,
     cargo VARCHAR(80),
     empresa_informada VARCHAR(255),
     foto_perfil VARCHAR(500),
     telefone VARCHAR(20),
     preferencias_notificacao JSONB NOT NULL DEFAULT '{}'::JSONB,
-    CONSTRAINT ck_usuario_perfil CHECK (perfil IN ('CLIENTE', 'SUPORTE', 'ADMIN')),
+    CONSTRAINT ck_usuario_perfil CHECK (perfil IN ('CLIENTE', 'SUPORTE', 'ADMIN', 'SUPER_ADMIN')),
+    CONSTRAINT ck_usuario_empresa_perfil CHECK ((perfil = 'SUPER_ADMIN' AND empresa_id IS NULL) OR (perfil <> 'SUPER_ADMIN' AND empresa_id IS NOT NULL)),
     CONSTRAINT ck_usuario_preferencias_objeto CHECK (jsonb_typeof(preferencias_notificacao) = 'object')
 );
 
