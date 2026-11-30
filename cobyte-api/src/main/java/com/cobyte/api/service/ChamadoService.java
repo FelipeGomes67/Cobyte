@@ -62,6 +62,7 @@ public class ChamadoService {
         acesso.exigirEmpresaVinculada(u);
         org.springframework.data.jpa.domain.Specification<Chamado> spec=(root,q,cb)->{
             var p=new java.util.ArrayList<jakarta.persistence.criteria.Predicate>();
+            p.add(cb.equal(root.get("empresa").get("id"), u.getEmpresa().getId()));
             if (!acesso.ehSuporte(u)) {
                 p.add(cb.equal(root.get("solicitante").get("id"), usuarioId));
                 p.add(cb.equal(root.get("empresa").get("id"), u.getEmpresa().getId()));
@@ -104,6 +105,7 @@ public class ChamadoService {
         Usuario tecnico=buscarUsuarioDoSuporte(tecnicoId);
         Chamado c=chamadoRepository.findParaAvaliacao(id).orElseThrow(()->new com.cobyte.api.exception.ResourceNotFoundException("Chamado não encontrado"));
         acesso.exigirEdicao(c, autor);
+        acesso.exigirLeitura(c, tecnico);
         if(c.getStatus()==StatusChamado.RESOLVIDO || c.getStatus().finalizado())
             throw new ResponseStatusException(HttpStatus.CONFLICT,"Chamado já encerrado");
         registrarHistorico(c,autor,c.getResponsavel()==null?null:c.getResponsavel().getId().toString(),tecnicoId.toString());
@@ -227,8 +229,8 @@ public class ChamadoService {
         List<Chamado> chamados;
         if (acesso.ehSuporte(usuario)) {
             chamados = solicitanteIdFiltro != null
-                    ? chamadoRepository.findBySolicitanteIdOrderByAbertoEmDesc(solicitanteIdFiltro)
-                    : chamadoRepository.findAll(Sort.by(Sort.Direction.DESC, "abertoEm"));
+                    ? chamadoRepository.findBySolicitanteIdAndEmpresaIdOrderByAbertoEmDesc(solicitanteIdFiltro, usuario.getEmpresa().getId())
+                    : chamadoRepository.findByEmpresaIdOrderByAbertoEmDesc(usuario.getEmpresa().getId());
         } else {
             chamados = chamadoRepository.findBySolicitanteIdAndEmpresaIdOrderByAbertoEmDesc(
                     usuario.getId(), usuario.getEmpresa().getId());
@@ -255,6 +257,7 @@ public class ChamadoService {
         Chamado chamado = chamadoRepository.findParaAvaliacao(chamadoId)
                 .orElseThrow(() -> new com.cobyte.api.exception.ResourceNotFoundException("Chamado não encontrado"));
         Usuario usuario = buscarUsuarioDoSuporte(usuarioId);
+        acesso.exigirLeitura(chamado, usuario);
 
         if (chamado.getStatus() == StatusChamado.RESOLVIDO || chamado.getStatus().finalizado()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Chamado já encerrado");
@@ -325,6 +328,7 @@ public class ChamadoService {
         Chamado chamado = chamadoRepository.findParaAvaliacao(chamadoId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Chamado não encontrado"));
         Usuario usuario = buscarUsuarioDoSuporte(usuarioId);
+        acesso.exigirLeitura(chamado, usuario);
 
         if (!chamado.possuiTecnico(usuarioId) && usuario.getPerfil() != PerfilUsuario.ADMIN) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Somente técnicos do chamado podem alterar a prioridade");
@@ -550,9 +554,9 @@ public class ChamadoService {
     private void atribuirAutomaticamente(Chamado chamado) {
         if (chamado.getResponsavel() != null) return;
         var encerrados = List.of(StatusChamado.RESOLVIDO, StatusChamado.FECHADO, StatusChamado.CANCELADO);
-        usuarioRepository.buscarSuportesParaDistribuicao().stream()
+        usuarioRepository.buscarSuportesParaDistribuicao(chamado.getEmpresa().getId()).stream()
                 .min(java.util.Comparator.<Usuario>comparingLong(u ->
-                                chamadoRepository.countByResponsavelIdAndStatusNotIn(u.getId(), encerrados))
+                                chamadoRepository.countByResponsavelIdAndStatusNotIn(u.getId(), chamado.getEmpresa().getId(), encerrados))
                         .thenComparing(Usuario::getId))
                 .ifPresent(suporte -> {
                     chamado.setResponsavel(suporte);

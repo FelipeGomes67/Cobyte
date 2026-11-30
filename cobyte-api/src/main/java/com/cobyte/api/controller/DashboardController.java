@@ -46,8 +46,9 @@ public class DashboardController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataFim,
 
             @Parameter(description = "ID opcional da empresa", example = "1")
-            @RequestParam(required = false) Long empresaId
+            @RequestParam(required = false) Long empresaId,
+            @org.springframework.security.core.annotation.AuthenticationPrincipal org.springframework.security.oauth2.jwt.Jwt jwt
     ) {
-        return metricasService.obterDashboard(dataInicio, dataFim, empresaId);
+        return metricasService.obterDashboard(dataInicio, dataFim, empresaId, com.cobyte.api.config.UsuarioLogado.id(jwt));
     }
 }

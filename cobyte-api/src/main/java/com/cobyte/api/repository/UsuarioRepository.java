@@ -8,31 +8,33 @@ import java.util.Optional;
 public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "empresa")
     @org.springframework.data.jpa.repository.Query("""
-            select u from Usuario u where (:perfil is null or u.perfil = :perfil)
+            select u from Usuario u where u.empresa.id = :empresaId and (:perfil is null or u.perfil = :perfil)
             and (:busca = '' or lower(u.nome) like lower(concat('%', :busca, '%'))
                  or lower(u.email) like lower(concat('%', :busca, '%')))
             """)
     org.springframework.data.domain.Page<Usuario> listarAdministracao(
             @org.springframework.data.repository.query.Param("busca") String busca,
             @org.springframework.data.repository.query.Param("perfil") com.cobyte.api.model.enums.PerfilUsuario perfil,
+            @org.springframework.data.repository.query.Param("empresaId") Long empresaId,
             org.springframework.data.domain.Pageable pageable);
-    java.util.List<Usuario> findTop20ByIdGreaterThanAndFotoPerfilIsNotNullOrderByIdAsc(Long id);
+    java.util.List<Usuario> findTop20ByEmpresaIdAndIdGreaterThanAndFotoPerfilIsNotNullOrderByIdAsc(Long empresaId, Long id);
 
     @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "empresa")
     @org.springframework.data.jpa.repository.Query("""
-            select u from Usuario u where u.perfil = com.cobyte.api.model.enums.PerfilUsuario.CLIENTE
+            select u from Usuario u where u.empresa.id = :empresaId and u.perfil = com.cobyte.api.model.enums.PerfilUsuario.CLIENTE
               and (:busca = '' or lower(u.nome) like lower(concat('%', :busca, '%'))
                    or lower(u.email) like lower(concat('%', :busca, '%')))
             """)
     org.springframework.data.domain.Page<Usuario> listarClientes(
+            @org.springframework.data.repository.query.Param("empresaId") Long empresaId,
             @org.springframework.data.repository.query.Param("busca") String busca,
             org.springframework.data.domain.Pageable pageable);
     // Ordem única de bloqueio: serializa a distribuição de aberturas concorrentes.
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
-    @org.springframework.data.jpa.repository.Query("select u from Usuario u where u.perfil = com.cobyte.api.model.enums.PerfilUsuario.SUPORTE order by u.id")
-    java.util.List<Usuario> buscarSuportesParaDistribuicao();
+    @org.springframework.data.jpa.repository.Query("select u from Usuario u where u.perfil = com.cobyte.api.model.enums.PerfilUsuario.SUPORTE and u.empresa.id = :empresaId and u.aprovado = true order by u.id")
+    java.util.List<Usuario> buscarSuportesParaDistribuicao(@org.springframework.data.repository.query.Param("empresaId") Long empresaId);
 
-    java.util.List<Usuario> findByPerfilAndAprovadoFalseOrderByIdDesc(com.cobyte.api.model.enums.PerfilUsuario perfil);
+    java.util.List<Usuario> findByPerfilAndEmpresaIdAndAprovadoFalseOrderByIdDesc(com.cobyte.api.model.enums.PerfilUsuario perfil, Long empresaId);
 
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @org.springframework.data.jpa.repository.Query("select u from Usuario u where u.id = :id")
@@ -44,5 +46,6 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     Optional<Long> buscarIdPorEmail(@org.springframework.data.repository.query.Param("email") String email);
     boolean existsByEmail(String email);
     boolean existsByEmpresaIdAndPerfil(Long empresaId, com.cobyte.api.model.enums.PerfilUsuario perfil);
+    java.util.List<Usuario> findByPerfilAndEmpresaIdAndAprovadoTrue(com.cobyte.api.model.enums.PerfilUsuario perfil, Long empresaId);
     java.util.List<Usuario> findByPerfil(com.cobyte.api.model.enums.PerfilUsuario perfil);
 }

@@ -21,9 +21,12 @@ public class TriagemService {
     private final UsuarioRepository usuarios;
     private final AcessoChamadoService acesso;
     @Value("${spring.ai.ollama.chat.options.model}") private String modelo;
-    public TriagemResponse buscar(Long id) {
-        return tx.execute(s->TriagemResponse.from(classificacoes.findByChamadoId(id)
-                .orElseThrow(()->new ResourceNotFoundException("Classificação não encontrada"))));
+    public TriagemResponse buscar(Long id, Long usuarioId) {
+        return tx.execute(s -> {
+            acesso.exigirLeitura(buscarChamado(id), usuarios.findById(usuarioId).orElseThrow());
+            return TriagemResponse.from(classificacoes.findByChamadoId(id)
+                    .orElseThrow(() -> new ResourceNotFoundException("Classificação não encontrada")));
+        });
     }
     public TriagemResponse reclassificar(Long id, Long usuarioId) {
         String[] entrada = tx.execute(s -> {

@@ -37,6 +37,8 @@ final class FiltroLimiteRequisicoes extends OncePerRequestFilter {
             } else if ("POST".equals(metodo) && (rota.equals("/api/auth/esqueci-senha")
                     || rota.equals("/api/auth/validar-codigo-recuperacao") || rota.equals("/api/auth/redefinir-senha"))) {
                 limites.consumir("recuperacao-ip:" + ipDireto(request), limites.cadastroIp);
+            } else if ("GET".equals(metodo) && rota.equals("/api/empresas/por-cnpj")) {
+                limites.consumir("cnpj-ip:" + ipDireto(request), limites.cadastroIp);
             } else if (inferencia && identidade instanceof JwtAuthenticationToken jwt) {
                 limites.consumir("ia:" + jwt.getName(), limites.iaUsuario);
                 limites.iniciarInferencia();

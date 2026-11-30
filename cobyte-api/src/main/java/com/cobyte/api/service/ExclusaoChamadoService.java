@@ -19,15 +19,18 @@ public class ExclusaoChamadoService {
     private final ChamadoRepository chamados;
     private final EntityManager em;
     private final FileStorageService arquivos;
+    private final EscopoEmpresaService escopo;
 
     @Transactional
     @PreAuthorize("hasRole('ADMIN')")
-    public java.util.List<String> excluir(UUID publico) {
+    public java.util.List<String> excluir(UUID publico, Long usuarioId) {
         var avisos = new java.util.ArrayList<String>();
         Long id = chamados.buscarIdInterno(publico)
                 .orElseThrow(() -> new ResourceNotFoundException("Chamado não encontrado"));
         var chamado = chamados.findParaAvaliacao(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Chamado não encontrado"));
+        if (!escopo.empresaId(usuarioId).equals(chamado.getEmpresa().getId()))
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN, "Acesso negado a outra empresa");
         // Mensagens referenciam anexos: as tabelas filhas devem ser excluídas nesta ordem.
         for (String entidade : java.util.List.of("Notificacao", "LeituraChamado", "Mensagem",
                 "HistoricoChamado", "PausaSla", "ClassificacaoIa", "Anexo")) {

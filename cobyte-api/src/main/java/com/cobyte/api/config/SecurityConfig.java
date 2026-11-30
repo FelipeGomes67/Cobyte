@@ -43,7 +43,8 @@ public class SecurityConfig {
                                 "/api-docs", "/api-docs.yaml", "/api-docs/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/cadastrar",
                                 "/api/auth/esqueci-senha", "/api/auth/validar-codigo-recuperacao", "/api/auth/redefinir-senha").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/empresas").hasAnyRole("SUPORTE", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/empresas/por-cnpj").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/empresas").hasAnyRole("CLIENTE", "SUPORTE", "ADMIN", "SUPER_ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/usuarios/*/foto").authenticated()
                         // Quarentena permite somente consultar/editar a própria conta.
                         .requestMatchers("/api/auth/me", "/api/usuarios/me", "/api/usuarios/me/senha",

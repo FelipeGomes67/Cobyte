@@ -18,12 +18,16 @@ public class UsuarioService {
     private final UsuarioRepository usuarios;
     private final EmpresaRepository empresas;
     private final NotificacaoService notificacoes;
+    private final EscopoEmpresaService escopo;
 
     @Transactional
     public UsuarioResponse atualizarAdministracao(Long id, Long administradorId,
             com.cobyte.api.dto.request.AtualizarUsuarioAdminRequest request) {
         var usuario = usuarios.buscarParaAprovacao(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado"));
+        escopo.exigirUsuarioDaEmpresa(usuario, administradorId);
+        if (!escopo.empresaId(administradorId).equals(request.empresaId()))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Não é permitido transferir usuários entre empresas");
         if (usuario.getPerfil() == PerfilUsuario.SUPER_ADMIN || request.perfil() == PerfilUsuario.SUPER_ADMIN) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "O papel SUPER_ADMIN não pode ser alterado pela administração de empresa");
@@ -51,15 +55,16 @@ public class UsuarioService {
     }
 
     @Transactional(readOnly = true)
-    public List<UsuarioResponse> pendentes() {
-        return usuarios.findByPerfilAndAprovadoFalseOrderByIdDesc(PerfilUsuario.CLIENTE)
+    public List<UsuarioResponse> pendentes(Long operadorId) {
+        return usuarios.findByPerfilAndEmpresaIdAndAprovadoFalseOrderByIdDesc(PerfilUsuario.CLIENTE, escopo.empresaId(operadorId))
                 .stream().map(UsuarioResponse::from).toList();
     }
 
     @Transactional
-    public UsuarioResponse aprovar(Long id, Long empresaId) {
+    public UsuarioResponse aprovar(Long id, Long empresaId, Long operadorId) {
         var usuario = usuarios.buscarParaAprovacao(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado"));
+        escopo.exigirUsuarioDaEmpresa(usuario, operadorId);
         if (usuario.getPerfil() != PerfilUsuario.CLIENTE || usuario.isAprovado()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Usuário não está pendente de aprovação");
         }
