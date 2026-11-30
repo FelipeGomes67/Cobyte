@@ -1,20 +1,154 @@
+.pending-users-page .pending-users-panel {
+  padding: 0;
+  overflow: hidden;
+}
+
+.pending-users-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--border, #e2e8f0);
+}
+
+.pending-users-heading-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: #475569;
+}
+
+.pending-users-heading h2 {
+  margin: 0;
+  color: var(--text, #0f172a);
+  font: 600 16px var(--font-body);
+}
+
+.pending-users-count {
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.pending-users-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 240px;
+  padding: 32px 24px;
+  box-sizing: border-box;
+  text-align: center;
+}
+
+.pending-users-empty-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 60px;
+  margin-bottom: 18px;
+  border-radius: 50%;
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+.pending-users-empty h3 {
+  margin: 0 0 8px;
+  color: var(--text, #0f172a);
+  font: 600 18px var(--font-body);
+}
+
+.pending-users-empty p {
+  max-width: 440px;
+  margin: 0;
+  color: #64748b;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.pending-users-panel > .estado-conteudo {
+  margin: 20px 24px;
+}
+
 .pending-users-table {
   overflow-x: auto;
 }
 
-.pending-users-table td {
-  white-space: normal;
-  min-width: 150px;
+.pending-users-table table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
 }
 
-.pending-users-table select {
-  width: 100%;
-  min-height: 38px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 8px;
-  background: white;
-  color: var(--text);
+.pending-users-table th {
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.pending-users-table th,
+.pending-users-table td {
+  padding: 16px 24px;
+}
+
+.pending-users-table td {
+  min-width: 150px;
+  border-top: 1px solid var(--border, #e2e8f0);
+  font-size: 14px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.pending-users-table .pending-users-name {
+  color: var(--text, #0f172a);
+  font-weight: 600;
+}
+
+.pending-users-table th:last-child,
+.pending-users-table td:last-child {
+  text-align: right;
+}
+
+.pending-users-approve {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .pending-users-heading {
+    padding: 18px 16px;
+  }
+
+  .pending-users-empty {
+    min-height: 260px;
+    padding: 28px 20px;
+  }
+
+  .pending-users-empty h3 {
+    font-size: 17px;
+  }
+
+  .pending-users-panel > .estado-conteudo {
+    margin: 16px;
+  }
+
+  .pending-users-table th,
+  .pending-users-table td {
+    padding: 14px 16px;
+  }
 }
 
 .pending-company-notice {
