@@ -39,7 +39,7 @@ class AcessoChamadoServiceTest {
     }
 
     @Test void suportePodeLerMasSoEditaDepoisDeParticipar() {
-        var suporte = Usuario.builder().id(30L).perfil(PerfilUsuario.SUPORTE).build();
+        var suporte = Usuario.builder().id(30L).perfil(PerfilUsuario.SUPORTE).empresa(empresa).build();
         assertDoesNotThrow(() -> acesso.exigirLeitura(chamado, suporte));
         assertThrows(ResponseStatusException.class, () -> acesso.exigirEdicao(chamado, suporte));
         chamado.adicionarTecnico(suporte);

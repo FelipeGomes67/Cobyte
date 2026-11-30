@@ -285,7 +285,7 @@ class CobyteApiApplicationTests {
                 .andExpect(status().isNoContent());
         assertEquals(false, notificacoes.findById(antiga.getId()).orElseThrow().isLida());
         // A atualização em lote não sincroniza instâncias já presentes no contexto JPA.
-        assertEquals(0, notificacoes.contarNaoLidasVisiveis(autor.getId(), true));
+        assertEquals(0, notificacoes.contarNaoLidasVisiveis(autor.getId()));
         assertEquals(1, notificacoes.countByUsuarioIdAndLidaFalse(autor.getId()));
     }
 
@@ -551,8 +551,8 @@ class CobyteApiApplicationTests {
         var e = empresa("00000000000114");
         var admin = usuario("admin-aprovador", PerfilUsuario.ADMIN, e);
         String cadastro = """
-                {"nome":"Novo cliente","email":"novo@teste.com","senha":"SenhaSegura123","empresaId":%d}
-                """.formatted(e.getId());
+                {"nome":"Novo cliente","email":"novo@teste.com","senha":"SenhaSegura123","cnpj":"%s"}
+                """.formatted(e.getCnpj());
         http.perform(post("/api/auth/cadastrar").contentType("application/json").content("""
                 {"nome":"Sem empresa","email":"sem@teste.com","senha":"SenhaSegura123"}
                 """)).andExpect(status().isBadRequest());
@@ -617,16 +617,15 @@ class CobyteApiApplicationTests {
         var suporte = usuario("suporte", PerfilUsuario.SUPORTE, null);
         var admin = usuario("admin", PerfilUsuario.ADMIN, null);
         http.perform(get("/api/empresas")).andExpect(status().isUnauthorized());
-        for (var negado : new Usuario[]{cliente, pendente}) {
-            http.perform(get("/api/empresas").header("Authorization", bearer(negado)))
-                    .andExpect(status().isForbidden());
-            http.perform(get("/api/admin/empresas").header("Authorization", bearer(negado)))
-                    .andExpect(status().isForbidden());
-        }
-        for (var operador : new Usuario[]{suporte, admin}) {
+        http.perform(get("/api/empresas").header("Authorization", bearer(pendente))).andExpect(status().isForbidden());
+        for (var operador : new Usuario[]{cliente, suporte, admin}) {
             http.perform(get("/api/empresas").header("Authorization", bearer(operador)))
-                    .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                    .andExpect(jsonPath("$[0].id").value(propria.getId().intValue()));
         }
+        var global = usuario("global", PerfilUsuario.SUPER_ADMIN, null);
+        http.perform(get("/api/empresas").header("Authorization", bearer(global)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
         http.perform(get("/api/usuarios/me").header("Authorization", bearer(cliente)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.empresaId").value(propria.getId().intValue()));
         org.junit.jupiter.api.Assertions.assertNotEquals(propria.getId(), outra.getId());
@@ -647,18 +646,199 @@ class CobyteApiApplicationTests {
                     .header("Authorization", bearer(autor))).andExpect(status().isOk());
             String rota = "/api/usuarios/" + autor.getId() + "/foto";
             http.perform(get(rota)).andExpect(status().isUnauthorized());
-            for (var permitido : new Usuario[]{autor, suporte, admin}) {
+            for (var permitido : new Usuario[]{autor, suporte, admin, colega}) {
                 http.perform(get(rota).header("Authorization", bearer(permitido)))
                         .andExpect(status().isOk()).andExpect(content().contentType("image/png"))
                         .andExpect(header().string("Cache-Control", "no-store"));
             }
-            for (var negado : new Usuario[]{colega, externo}) {
+            for (var negado : new Usuario[]{externo}) {
                 http.perform(get(rota + "?v=outra-versao").header("Authorization", bearer(negado)))
                         .andExpect(status().isForbidden());
             }
         }
         http.perform(get("/api/usuarios/9223372036854775807/foto").header("Authorization", bearer(dono)))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void operadoresNaoAcessamNenhumaOperacaoDeChamadoDeOutraEmpresa() throws Exception {
+        var a = empresa("00000000000201");
+        var b = empresa("00000000000202");
+        var cliente = usuario("cliente-b", PerfilUsuario.CLIENTE, b);
+        var c = chamado(cliente, b);
+        var anexo = anexos.saveAndFlush(Anexo.builder().chamado(c).usuario(cliente).nomeArquivo("evidencia.pdf")
+                .tipoConteudo("application/pdf").caminhoArquivo("arquivo-inexistente").tamanhoBytes(10L).build());
+        for (PerfilUsuario papel : new PerfilUsuario[]{PerfilUsuario.ADMIN, PerfilUsuario.SUPORTE}) {
+            var operador = usuario("operador-a-" + papel, papel, a);
+            String token = bearer(operador), rota = "/api/chamados/" + c.getIdPublico();
+            for (String caminho : new String[]{rota, rota + "/mensagens", rota + "/anexos",
+                    rota + "/classificacao-ia", "/api/chamados/anexos/" + anexo.getId() + "/download"}) {
+                http.perform(get(caminho).header("Authorization", token)).andExpect(status().isForbidden());
+            }
+            http.perform(patch(rota + "/assumir").header("Authorization", token)).andExpect(status().isForbidden());
+            http.perform(patch(rota + "/status").header("Authorization", token).contentType("application/json")
+                    .content("{\"novoStatus\":\"EM_ANALISE\"}")).andExpect(status().isForbidden());
+            http.perform(post(rota + "/mensagens").header("Authorization", token).contentType("application/json")
+                    .content("{\"conteudo\":\"Mensagem externa\"}")).andExpect(status().isForbidden());
+            http.perform(post(rota + "/reclassificar-ia").header("Authorization", token)).andExpect(status().isForbidden());
+            http.perform(delete(rota).header("Authorization", token)).andExpect(status().isForbidden());
+            http.perform(get("/api/chamados").header("Authorization", token)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.content.length()").value(0));
+        }
+        org.mockito.Mockito.verifyNoInteractions(classificador);
+        org.junit.jupiter.api.Assertions.assertTrue(chamados.existsById(c.getId()));
+    }
+
+    @Test
+    void aprovacoesEAdministracaoLimitadasAEmpresaDoOperador() throws Exception {
+        var a = empresa("00000000000203");
+        var b = empresa("00000000000204");
+        var pa = usuario("pendente", PerfilUsuario.CLIENTE, a);
+        var pb = usuario("pendente-b", PerfilUsuario.CLIENTE, b);
+        pb.setAprovado(false); usuarios.saveAndFlush(pb);
+        var admin = usuario("admin-a", PerfilUsuario.ADMIN, a);
+        var suporte = usuario("suporte-a", PerfilUsuario.SUPORTE, a);
+        for (var operador : new Usuario[]{admin, suporte}) {
+            http.perform(get("/api/usuarios/pendentes").header("Authorization", bearer(operador)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                    .andExpect(jsonPath("$[0].id").value(pa.getId().intValue()));
+            http.perform(patch("/api/usuarios/" + pb.getId() + "/aprovar").header("Authorization", bearer(operador))
+                    .contentType("application/json").content("{}")).andExpect(status().isForbidden());
+            http.perform(get("/api/usuarios").header("Authorization", bearer(operador)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.content.length()").value(1));
+        }
+        http.perform(get("/api/admin/usuarios").header("Authorization", bearer(admin)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content.length()").value(3));
+        http.perform(get("/api/admin/empresas").header("Authorization", bearer(admin)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content.length()").value(1));
+        http.perform(patch("/api/admin/usuarios/" + pb.getId()).header("Authorization", bearer(admin))
+                .contentType("application/json").content("{\"perfil\":\"SUPORTE\",\"empresaId\":" + a.getId() + "}"))
                 .andExpect(status().isForbidden());
+        http.perform(patch("/api/admin/usuarios/" + pa.getId()).header("Authorization", bearer(admin))
+                .contentType("application/json").content("{\"perfil\":\"CLIENTE\",\"empresaId\":" + b.getId() + "}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void cnpjPublicoExatoNaoPermiteBuscaParcialNemCatalogo() throws Exception {
+        var e = empresa("11.222.333/0001-81");
+        http.perform(get("/api/empresas")).andExpect(status().isUnauthorized());
+        http.perform(get("/api/empresas/por-cnpj").param("cnpj", "11222333000181")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(e.getId().intValue()));
+        for (String parcial : new String[]{"11222", "%", "Empresa"}) {
+            http.perform(get("/api/empresas/por-cnpj").param("cnpj", parcial)).andExpect(status().isBadRequest());
+        }
+        e.setAtiva(false); empresas.saveAndFlush(e);
+        http.perform(get("/api/empresas/por-cnpj").param("cnpj", "11222333000181")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void relatoriosEMetricasNaoAgregamChamadosDeOutraEmpresa() throws Exception {
+        var a = empresa("00000000000205");
+        var b = empresa("00000000000206");
+        var clienteA = usuario("cliente-a", PerfilUsuario.CLIENTE, a);
+        var clienteB = usuario("cliente-b", PerfilUsuario.CLIENTE, b);
+        var ca = chamado(clienteA, a);
+        ca.setPrioridade(com.cobyte.api.model.enums.Prioridade.ALTA);
+        ca.setCategoria(com.cobyte.api.model.enums.CategoriaChamado.ACESSO);
+        chamados.saveAndFlush(ca);
+        var cb = chamados.saveAndFlush(Chamado.builder().protocolo("LAB-B-TESTE").titulo("Outro")
+                .descricao("Outro").solicitante(clienteB).empresa(b).prioridade(com.cobyte.api.model.enums.Prioridade.CRITICA).build());
+        for (PerfilUsuario papel : new PerfilUsuario[]{PerfilUsuario.ADMIN, PerfilUsuario.SUPORTE}) {
+            var u = usuario("metricas-a-" + papel, papel, a);
+            String token = bearer(u);
+            http.perform(get("/api/metricas/dashboard").param("empresaId", b.getId().toString()).header("Authorization", token))
+                    .andExpect(status().isForbidden());
+            http.perform(get("/api/chamados/metricas/resumo").header("Authorization", token))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1));
+            http.perform(get("/api/relatorios/por-prioridade").header("Authorization", token))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$[?(@.grupo=='CRITICA')].quantidade").value(org.hamcrest.Matchers.contains(0)));
+            http.perform(get("/api/relatorios/por-categoria").header("Authorization", token)).andExpect(status().isOk());
+            http.perform(get("/api/relatorios/kpis").header("Authorization", token)).andExpect(status().isOk());
+            http.perform(get("/api/relatorios/evolucao-mensal").param("ano", java.time.LocalDate.now().getYear()+"")
+                    .header("Authorization", token)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.length()").value(12));
+        }
+    }
+
+    @Test
+    void atribuicaoEHistoricoRespeitamEmpresaMesmoParaAdmin() throws Exception {
+        var a = empresa("00000000000207");
+        var b = empresa("00000000000208");
+        var admin = usuario("admin-a", PerfilUsuario.ADMIN, a);
+        var tecnicoA = usuario("tecnico-a", PerfilUsuario.SUPORTE, a);
+        var tecnicoB = usuario("tecnico-b", PerfilUsuario.SUPORTE, b);
+        var cliente = usuario("cliente-a", PerfilUsuario.CLIENTE, a);
+        var c = chamado(cliente, a);
+        String rota = "/api/chamados/" + c.getIdPublico();
+        http.perform(put(rota + "/atribuir").header("Authorization", bearer(admin)).contentType("application/json")
+                .content("{\"tecnicoId\":" + tecnicoB.getId() + "}")).andExpect(status().isForbidden());
+        http.perform(put(rota + "/atribuir").header("Authorization", bearer(admin)).contentType("application/json")
+                .content("{\"tecnicoId\":" + tecnicoA.getId() + "}")).andExpect(status().isOk());
+        c.setStatus(StatusChamado.FECHADO); chamados.saveAndFlush(c);
+        http.perform(get("/api/chamados/historico").header("Authorization", bearer(admin)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content.length()").value(1));
+        http.perform(get("/api/chamados/historico").header("Authorization", bearer(tecnicoB)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content.length()").value(0));
+        http.perform(get("/api/chamados/historico/" + c.getIdPublico()).header("Authorization", bearer(tecnicoB)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void notificacoesLegadasDeOutraEmpresaFicamOcultasParaOperadores() throws Exception {
+        var a = empresa("00000000000209");
+        var b = empresa("00000000000210");
+        var cliente = usuario("cliente-b", PerfilUsuario.CLIENTE, b);
+        var c = chamado(cliente, b);
+        for (PerfilUsuario papel : new PerfilUsuario[]{PerfilUsuario.ADMIN, PerfilUsuario.SUPORTE}) {
+            var u = usuario("notificado-a-" + papel, papel, a);
+            var n = notificacoes.saveAndFlush(com.cobyte.api.model.entity.Notificacao.builder().usuario(u)
+                    .chamado(c).tipo("STATUS").titulo("Aviso legado").mensagem("Privado").build());
+            http.perform(get("/api/notificacoes").header("Authorization", bearer(u)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.content.length()").value(0));
+            http.perform(get("/api/notificacoes/contador-nao-lidas").header("Authorization", bearer(u)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.naoLidas").value(0));
+            http.perform(put("/api/notificacoes/" + n.getId() + "/lida").header("Authorization", bearer(u)))
+                    .andExpect(status().isNotFound());
+            http.perform(put("/api/notificacoes/marcar-todas-lidas").header("Authorization", bearer(u)))
+                    .andExpect(status().isNoContent());
+            org.junit.jupiter.api.Assertions.assertFalse(notificacoes.findById(n.getId()).orElseThrow().isLida());
+        }
+    }
+
+    @Test
+    void fotosNaoPodemSerBaixadasPorAdminOuSuporteDeOutraEmpresa() throws Exception {
+        var a = empresa("00000000000211");
+        var b = empresa("00000000000212");
+        var dono = usuario("dono-b", PerfilUsuario.CLIENTE, b);
+        byte[] png = Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aG1sAAAAASUVORK5CYII=");
+        http.perform(multipart("/api/usuarios/me/foto").file(new MockMultipartFile("foto","foto.png","image/png",png))
+                .header("Authorization",bearer(dono))).andExpect(status().isOk());
+        for (PerfilUsuario papel : new PerfilUsuario[]{PerfilUsuario.ADMIN, PerfilUsuario.SUPORTE}) {
+            var fora = usuario("fora-" + papel, papel, a);
+            var dentro = usuario("dentro-" + papel, papel, b);
+            String rota = "/api/usuarios/" + dono.getId() + "/foto";
+            http.perform(get(rota).header("Authorization", bearer(fora))).andExpect(status().isForbidden());
+            http.perform(get(rota).header("Authorization", bearer(dentro))).andExpect(status().isOk());
+        }
+    }
+
+    @Test
+    void distribuicaoAutomaticaENotificacoesNaoSaemDaEmpresa() throws Exception {
+        var a = empresa("00000000000213");
+        var b = empresa("00000000000214");
+        var cliente = usuario("cliente-b", PerfilUsuario.CLIENTE, b);
+        var tecnicoA = usuario("tecnico-a", PerfilUsuario.SUPORTE, a);
+        var tecnicoB = usuario("tecnico-b", PerfilUsuario.SUPORTE, b);
+        String dados = """
+                {"titulo":"Falha técnica","descricao":"Não consigo usar o sistema"}
+                """;
+        var json = new MockMultipartFile("chamado","chamado.json","application/json",dados.getBytes(StandardCharsets.UTF_8));
+        var evidencia = new MockMultipartFile("arquivos","evidencia.pdf","application/pdf","%PDF-1.7".getBytes(StandardCharsets.UTF_8));
+        http.perform(multipart("/api/chamados").file(json).file(evidencia).header("Authorization",bearer(cliente)))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.responsavelId").value(tecnicoB.getId().intValue()));
+        assertEquals(0, notificacoes.countByUsuarioIdAndLidaFalse(tecnicoA.getId()));
+        org.junit.jupiter.api.Assertions.assertTrue(notificacoes.countByUsuarioIdAndLidaFalse(tecnicoB.getId()) > 0);
     }
 
     private Empresa empresa(String cnpj) {
