@@ -461,7 +461,7 @@ public class ChamadoService {
     }
 
     private static String gerarProtocolo() {
-        var protocolo = new StringBuilder("LAB");
+        var protocolo = new StringBuilder("COB");
         for (int grupo = 0; grupo < 3; grupo++) {
             protocolo.append('-');
             for (int i = 0; i < 4; i++) {
