@@ -6,7 +6,7 @@ export function useNotificacoes(page = 0, size = 20, filtro = 'todas') {
   const chave = [usuario?.id, usuario?.perfil, usuario?.empresaId, page, size, filtro].join(':');
   const [estado, setEstado] = useState({ content: [], naoLidas: 0, totalPages: 0, carregando: true, erro: '' });
   useEffect(() => {
-    if (!usuario?.id) return;
+    if (!usuario?.id || usuario.perfil === 'SUPER_ADMIN') return;
     let ativo = true, pedido = 0;
     async function atualizar() {
       const atual = ++pedido;
@@ -42,5 +42,6 @@ export function useNotificacoes(page = 0, size = 20, filtro = 'todas') {
     window.addEventListener('focus', atualizar);
     return () => { ativo = false; clearInterval(timer); window.removeEventListener(EVENTO_NOTIFICACOES, leituraAtualizada); document.removeEventListener('visibilitychange', atualizarVisivel); window.removeEventListener('focus', atualizar); };
   }, [page, size, usuario?.id, usuario?.perfil, usuario?.empresaId, filtro, chave]);
+  if (usuario?.perfil === 'SUPER_ADMIN') return { content: [], naoLidas: 0, totalPages: 0, carregando: false, erro: '' };
   return estado.chave === chave ? estado : { content: [], naoLidas: 0, totalPages: 0, carregando: true, erro: '' };
 }

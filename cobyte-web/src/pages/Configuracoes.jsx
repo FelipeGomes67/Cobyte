@@ -10,10 +10,11 @@ export default function SettingsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { usuario } = useAutenticacao();
   const admin = usuario?.perfil === "ADMIN";
+  const global = usuario?.perfil === "SUPER_ADMIN";
   const tab =
     admin && searchParams.get("aba") === "arquivos"
       ? "files"
-      : searchParams.get("aba") === "notificacoes"
+      : !global && searchParams.get("aba") === "notificacoes"
         ? "notifications"
         : "security";
   const [showPassword, setShowPassword] = useState(false);
@@ -121,7 +122,7 @@ export default function SettingsPage() {
           >
             Segurança
           </button>
-          <button
+          {!global && <button
             role="tab"
             id="aba-notifications"
             aria-controls="painel-configuracoes"
@@ -131,7 +132,7 @@ export default function SettingsPage() {
             onClick={() => selectTab("notifications")}
           >
             Notificações
-          </button>
+          </button>}
           {admin && (
             <button
               role="tab"

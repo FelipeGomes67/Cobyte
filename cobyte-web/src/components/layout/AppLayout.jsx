@@ -15,9 +15,11 @@ import { useAutenticacao } from '../../hooks/useAuth';
 const pageNames = {
   '/admin/usuarios': 'Gerenciar usuários',
   '/admin/chamados': 'Gerenciar chamados',
-  '/admin/empresas': 'Gerenciar empresas',
+  '/admin/empresas': 'Configurações da empresa',
+  '/admin/empresa': 'Configurações da empresa',
+  '/super-admin/empresas': 'Empresas contratantes',
   '/dashboard': 'Dashboard',
-  '/chamados': 'Todos Chamados',
+  '/chamados': 'Chamados',
   '/meus-chamados': 'Meus Chamados',
   '/chamados-empresa': 'Chamados da empresa',
   '/historico': 'Histórico de Chamados',
@@ -114,7 +116,7 @@ export default function AppLayout() {
           <div className="breadcrumb"><span>Central de Suporte</span><strong>{title}</strong></div>
 
           <div className="top-actions">
-            {user?.perfil !== 'ADMIN' && <div className="notification-center" ref={notificationRef}>
+            {!['ADMIN', 'SUPER_ADMIN'].includes(user?.perfil) && <div className="notification-center" ref={notificationRef}>
               <button
                 type="button"
                 className="topbar-bell-button"

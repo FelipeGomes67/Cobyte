@@ -2,15 +2,18 @@ import { desativarPush } from './webPushService';
 import api, { obterToken, salvarToken, removerToken } from './api.js';
 
 export function normalizarUsuario(usuario) {
-  if (!usuario?.id || !usuario.nome || !['CLIENTE', 'SUPORTE', 'ADMIN'].includes(usuario.perfil)) {
+  if (!usuario?.id || !usuario.nome || !['CLIENTE', 'SUPORTE', 'ADMIN', 'SUPER_ADMIN'].includes(usuario.perfil)) {
     throw new Error('A API retornou um formato de usuário inválido.');
+  }
+  if (usuario.perfil !== 'SUPER_ADMIN' && !usuario.empresaId) {
+    throw new Error('A API não retornou o vínculo da empresa. Contate o administrador.');
   }
   return {
     ...usuario,
     id: String(usuario.id),
     // Compatibilidade com telas legadas de perfil, sidebar e chamados
     name: usuario.nome,
-    role: usuario.perfil === 'CLIENTE' ? 'client' : 'support',
+    role: ({ CLIENTE: 'client', SUPORTE: 'support', ADMIN: 'admin', SUPER_ADMIN: 'super_admin' })[usuario.perfil],
   };
 }
 
@@ -44,22 +47,15 @@ export async function entrar(email, senha) {
   return { ...usuario, token: dados.token };
 }
 
-export async function cadastrarUsuario({ nome, email, senha, empresaInformada }) {
-  const payload = {
-    nome: String(nome || '').trim(),
-    email: String(email || '').trim(),
-    senha,
-    empresaInformada: String(empresaInformada || "").trim(),
-  };
-
-  await api.post('/api/auth/cadastrar', payload, { autenticada: false });
-
-  // Realiza o login automático após cadastro bem-sucedido
-  try {
-    return await entrar(email, senha);
-  } catch {
-    throw new Error('Cadastro concluído, mas não foi possível entrar automaticamente. Acesse a tela de login para entrar.');
+export async function cadastrarUsuario({ nome, email, senha, cnpj, empresaInformada }) {
+  const { data } = await api.post('/api/auth/cadastrar', {
+    nome: String(nome || '').trim(), email: String(email || '').trim(), senha,
+    cnpj: String(cnpj || '').trim(), empresaInformada: String(empresaInformada || '').trim(),
+  }, { autenticada: false });
+  if (!data?.id || data.perfil !== 'CLIENTE' || !data.empresaId) {
+    throw new Error('A API não confirmou o cadastro. Verifique com a equipe antes de tentar novamente.');
   }
+  return data;
 }
 
 export function sair() {

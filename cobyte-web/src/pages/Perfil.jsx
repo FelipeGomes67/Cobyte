@@ -323,7 +323,7 @@ export default function ProfilePage() {
           </form>
         </div>
       </section>
-      {user?.perfil !== "ADMIN" && (
+      {!["ADMIN", "SUPER_ADMIN"].includes(user?.perfil) && (
         <section className="panel profile-avaliacoes profile-avaliacoes-compacto">
           <div>
             <h2>
@@ -380,7 +380,7 @@ export default function ProfilePage() {
           )}
         </section>
       )}
-      {user?.perfil !== "ADMIN" && suporte && mostrarAvaliacoes && (
+      {!["ADMIN", "SUPER_ADMIN"].includes(user?.perfil) && suporte && mostrarAvaliacoes && (
         <section
           className="panel perfil-lista-avaliacoes"
           aria-label="Avaliações recebidas"

@@ -1,24 +1,27 @@
-import ChamadosAdmin from './pages/ChamadosAdmin';
-import Administracao from './pages/Administracao';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import AppLayout from './components/layout/AppLayout';
 import UsuariosPendentes from './pages/UsuariosPendentes';
 import LoginPage from './pages/Login';
 import EsqueciSenha from './pages/EsqueciSenha';
 import RedefinirSenha from './pages/RedefinirSenha';
-import ProfilePage from './pages/Perfil';
-import ReportsPage from './pages/Relatorios';
-import SettingsPage from './pages/Configuracoes';
-import DashboardPage from './pages/Dashboard';
 import { TicketsPage } from './pages/Chamados';
 import MeusChamados from './pages/MeusChamados';
 import ChamadosEmpresa from './pages/ChamadosEmpresa';
 import NovoChamado from './pages/NovoChamado';
 import Notificacoes from './pages/Notificacoes';
-import DetalhesChamado from './pages/DetalhesChamado';
 import { useAutenticacao } from './hooks/useAuth';
 import { obterToken } from './services/api';
-import { rotaPermitidaAdmin } from './utils/rotasAdmin';
+import { rotaInicial, rotaPermitidaPerfil } from './utils/rotasAdmin';
+
+import ChamadosAdmin from './pages/ChamadosAdmin';
+import Administracao from './pages/Administracao';
+import ConfiguracaoEmpresa from './pages/ConfiguracaoEmpresa';
+import EmpresasContratantes from './pages/EmpresasContratantes';
+import ProfilePage from './pages/Perfil';
+import ReportsPage from './pages/Relatorios';
+import SettingsPage from './pages/Configuracoes';
+import DashboardPage from './pages/Dashboard';
+import DetalhesChamado from './pages/DetalhesChamado';
 
 export function ProtectedRoute() {
   const { usuario, inicializando } = useAutenticacao();
@@ -40,24 +43,26 @@ export function ProtectedRoute() {
     return <Navigate to="/login" replace state={{ from: localizacao.pathname }} />;
   }
 
-  if (usuario.perfil === 'ADMIN' && !rotaPermitidaAdmin(localizacao.pathname)) {
-    return <Navigate to="/admin/usuarios" replace />;
+  if (!rotaPermitidaPerfil(usuario.perfil, localizacao.pathname)) {
+    return <Navigate to={rotaInicial(usuario.perfil)} replace />;
   }
-  return <AppLayout />;
+  return <AppLayout key={[usuario.id, usuario.perfil, usuario.empresaId].join(':')} />;
 }
 
 export function ExigirSuporte({ children }) {
   const { usuario } = useAutenticacao();
-  const ehSuporte =
-    usuario?.role === 'support' ||
-    usuario?.perfil === 'SUPORTE' ||
-    usuario?.perfil === 'ADMIN';
-  return ehSuporte ? children : <Navigate to={usuario?.perfil === 'ADMIN' ? '/admin/usuarios' : '/dashboard'} replace />;
+  const ehSuporte = ['SUPORTE', 'ADMIN'].includes(usuario?.perfil);
+  return ehSuporte ? children : <Navigate to={rotaInicial(usuario?.perfil)} replace />;
 }
 
 export function ExigirAdmin({ children }) {
   const { usuario } = useAutenticacao();
-  return usuario?.perfil === 'ADMIN' ? children : <Navigate to={usuario?.perfil === 'ADMIN' ? '/admin/usuarios' : '/dashboard'} replace />;
+  return usuario?.perfil === 'ADMIN' ? children : <Navigate to={rotaInicial(usuario?.perfil)} replace />;
+}
+
+export function ExigirSuperAdmin({ children }) {
+  const { usuario } = useAutenticacao();
+  return usuario?.perfil === 'SUPER_ADMIN' ? children : <Navigate to={rotaInicial(usuario?.perfil)} replace />;
 }
 
 export function ExigirCliente({ children }) {
@@ -77,7 +82,7 @@ export function PublicRoute({ children }) {
   }
 
   if (usuario && token) {
-    return <Navigate to={usuario?.perfil === 'ADMIN' ? '/admin/usuarios' : '/dashboard'} replace />;
+    return <Navigate to={rotaInicial(usuario?.perfil)} replace />;
   }
 
   return children;
@@ -91,7 +96,7 @@ function RotaRaiz() {
     return <main className="auth-screen" role="status">Carregando sessão...</main>;
   }
 
-  return usuario && token ? <Navigate to={usuario?.perfil === 'ADMIN' ? '/admin/usuarios' : '/dashboard'} replace /> : <Navigate to="/login" replace />;
+  return usuario && token ? <Navigate to={rotaInicial(usuario?.perfil)} replace /> : <Navigate to="/login" replace />;
 }
 
 export default function RotasAplicacao() {
@@ -105,7 +110,7 @@ export default function RotasAplicacao() {
           path="/login"
           element={
             <PublicRoute>
-              <LoginPage modo="login" />
+              <LoginPage key="login" modo="login" />
             </PublicRoute>
           }
         />
@@ -113,14 +118,16 @@ export default function RotasAplicacao() {
           path="/cadastro"
           element={
             <PublicRoute>
-              <LoginPage modo="cadastro" />
+              <LoginPage key="cadastro" modo="cadastro" />
             </PublicRoute>
           }
         />
         <Route element={<ProtectedRoute />}>
           <Route path="/admin/chamados" element={<ExigirAdmin><ChamadosAdmin /></ExigirAdmin>} />
-          <Route path="/admin/usuarios" element={<ExigirAdmin><Administracao key="usuarios" tipo="usuarios" /></ExigirAdmin>} />
-          <Route path="/admin/empresas" element={<ExigirAdmin><Administracao key="empresas" tipo="empresas" /></ExigirAdmin>} />
+          <Route path="/admin/usuarios" element={<ExigirAdmin><Administracao /></ExigirAdmin>} />
+          <Route path="/admin/empresas" element={<ExigirAdmin><Navigate to="/admin/empresa" replace /></ExigirAdmin>} />
+          <Route path="/admin/empresa" element={<ExigirAdmin><ConfiguracaoEmpresa /></ExigirAdmin>} />
+          <Route path="/super-admin/empresas" element={<ExigirSuperAdmin><EmpresasContratantes /></ExigirSuperAdmin>} />
           <Route path="/usuarios-pendentes" element={<ExigirSuporte><UsuariosPendentes /></ExigirSuporte>} />
           <Route path="/notificacoes" element={<Notificacoes />} />
           <Route path="/chamado/:id" element={<DetalhesChamado />} />

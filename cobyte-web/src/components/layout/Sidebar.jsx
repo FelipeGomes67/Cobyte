@@ -9,6 +9,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { rotaInicial } from '../../utils/rotasAdmin';
 import { empresaPendente } from '../../utils/acessoUsuario';
 import ProfileMenu from './ProfileMenu';
 import { useAutenticacao } from '../../hooks/useAuth';
@@ -28,11 +29,13 @@ export default function Sidebar({ sidebarRef, mobile, inert, open, onNavigate, u
     user?.perfil === 'ADMIN';
 
   // Itens dinâmicos de acordo com o perfil do usuário
-  const navItems = user?.perfil === 'ADMIN'
+  const navItems = user?.perfil === 'SUPER_ADMIN'
+    ? [{ label: 'Empresas contratantes', to: '/super-admin/empresas', Icon: ClipboardCheck, active: currentPath === '/super-admin/empresas' }]
+    : user?.perfil === 'ADMIN'
     ? [
       { label: 'Gerenciar usuários', to: '/admin/usuarios', Icon: Users, active: currentPath === '/admin/usuarios' },
       { label: 'Gerenciar chamados', to: '/admin/chamados', Icon: Ticket, active: currentPath === '/admin/chamados' },
-      { label: 'Gerenciar empresas', to: '/admin/empresas', Icon: ClipboardCheck, active: currentPath === '/admin/empresas' },
+      { label: 'Configurações da empresa', to: '/admin/empresa', Icon: ClipboardCheck, active: currentPath === '/admin/empresa' },
       { label: 'Usuários pendentes', to: '/usuarios-pendentes', Icon: Users, active: currentPath === '/usuarios-pendentes' },
       ]
     : empresaPendente(user)
@@ -59,7 +62,7 @@ export default function Sidebar({ sidebarRef, mobile, inert, open, onNavigate, u
           active: currentPath === '/dashboard',
         },
         {
-          label: 'Todos Chamados',
+          label: 'Chamados da empresa',
           to: '/chamados',
           Icon: Ticket,
           active:
@@ -136,7 +139,7 @@ export default function Sidebar({ sidebarRef, mobile, inert, open, onNavigate, u
 
   return (
     <aside ref={sidebarRef} id="menu-lateral" tabIndex={-1} inert={inert || (mobile && !open)} role={mobile && open ? 'dialog' : undefined} aria-modal={mobile && open ? true : undefined} aria-label="Menu principal" className={`sidebar ${open ? 'sidebar-open' : ''}`}>
-      <Link className="brand" to={user?.perfil === 'ADMIN' ? '/admin/usuarios' : '/dashboard'} onClick={onNavigate} aria-label="CoBYTE - início">
+      <Link className="brand" to={rotaInicial(user?.perfil)} onClick={onNavigate} aria-label="CoBYTE - início">
         <img className="brand-logo" src="/Propriedade%201=Padr%C3%A3o.png" alt="CoBYTE" />
       </Link>
       {mobile && open && <button type="button" className="sidebar-close" onClick={onNavigate} aria-label="Fechar menu"><X size={22} aria-hidden="true" /></button>}
