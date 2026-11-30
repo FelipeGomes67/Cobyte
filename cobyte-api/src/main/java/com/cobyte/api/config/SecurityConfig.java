@@ -53,8 +53,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/empresas").hasRole("SUPER_ADMIN")
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/dashboard/**", "/api/relatorios/**", "/api/metricas/**").hasAnyRole("SUPORTE", "ADMIN")
-                        // endpoints antigos de laboratório
-                        .requestMatchers("/api/ai/**").hasRole("ADMIN")
+                        // Rotas experimentais antigas desativadas.
+                        .requestMatchers("/api/ai/**").denyAll()
                         .requestMatchers("/api/chamados/metricas/**").hasAnyRole("SUPORTE", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/chamados").hasRole("CLIENTE")
                         .requestMatchers(HttpMethod.PATCH,
