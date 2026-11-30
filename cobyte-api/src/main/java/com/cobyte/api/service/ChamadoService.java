@@ -621,9 +621,9 @@ public class ChamadoService {
     private Usuario buscarUsuarioDoSuporte(Long usuarioId) {
         Usuario usuario = buscarUsuario(usuarioId);
         acesso.exigirEmpresaVinculada(usuario);
-        if (!acesso.ehSuporte(usuario)) {
+        if (usuario.getPerfil() != PerfilUsuario.SUPORTE) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Somente SUPORTE ou ADMIN podem executar esta ação");
+                    "Somente SUPORTE pode executar esta ação");
         }
         return usuario;
     }

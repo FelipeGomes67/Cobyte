@@ -24,7 +24,7 @@ public class AcessoChamadoService {
 
     public void exigirLeitura(Chamado chamado, Usuario usuario) {
         exigirEmpresaVinculada(usuario);
-        if (!mesmaEmpresa(chamado, usuario)) negar();
+        if (!mesmaEmpresa(chamado, usuario) || usuario.getPerfil() == PerfilUsuario.ADMIN) negar();
     }
 
     public void exigirSolicitante(Chamado chamado, Usuario usuario) {
@@ -35,7 +35,7 @@ public class AcessoChamadoService {
     public void exigirEdicao(Chamado chamado, Usuario usuario) {
         exigirLeitura(chamado, usuario);
         if (ehSuporte(usuario)) {
-            if (usuario.getPerfil() != PerfilUsuario.ADMIN && !chamado.possuiTecnico(usuario.getId())) negar();
+            if (!chamado.possuiTecnico(usuario.getId())) negar();
         } else if (!mesmaEmpresa(chamado, usuario)) {
             negar();
         }

@@ -56,10 +56,12 @@ public class SecurityConfig {
                         // Rotas experimentais antigas desativadas.
                         .requestMatchers("/api/ai/**").denyAll()
                         .requestMatchers("/api/chamados/metricas/**").hasAnyRole("SUPORTE", "ADMIN")
+                        // ADMIN gerencia a lista e a exclusão; não participa do atendimento.
+                        .requestMatchers(HttpMethod.GET, "/api/chamados", "/api/chamados/meus")
+                        .hasAnyRole("CLIENTE", "SUPORTE", "ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/chamados/*").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/chamados").hasRole("CLIENTE")
-                        .requestMatchers(HttpMethod.PATCH,
-                                "/api/chamados/*/assumir")
-                        .hasAnyRole("SUPORTE", "ADMIN")
+                        .requestMatchers("/api/chamados/**").hasAnyRole("CLIENTE", "SUPORTE")
                         .anyRequest().hasAnyRole("CLIENTE", "SUPORTE", "ADMIN")
                 )
                 .oauth2ResourceServer(oauth2 -> oauth2

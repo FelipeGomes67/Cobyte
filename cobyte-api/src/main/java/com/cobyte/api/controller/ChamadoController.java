@@ -124,7 +124,7 @@ public class ChamadoController {
         return com.cobyte.api.dto.response.PaginaResponse.from(chamadoService.filtrar(UsuarioLogado.id(jwt),busca,status,prioridade,origemEnum,responsavelId,apenasMeus,solicitanteId,page,size));
     }
 
-    @Operation(summary = "Consultar chamado", description = "Cliente da empresa do chamado ou SUPORTE/ADMIN. Inclui avaliação, SLA, responsável e flag de mensagens não lidas. Não marca mensagens como lidas.")
+    @Operation(summary = "Consultar chamado", description = "Cliente da empresa do chamado ou SUPORTE. ADMIN não acessa detalhes. Inclui avaliação, SLA, responsável e flag de mensagens não lidas. Não marca mensagens como lidas.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Operação realizada com sucesso"),
             @ApiResponse(responseCode = "401", ref = "#/components/responses/NaoAutenticado"),
@@ -145,7 +145,7 @@ public class ChamadoController {
         return chamadoService.listarDaEmpresa(UsuarioLogado.id(jwt), empresaId);
     }
 
-    @Operation(summary = "Assumir chamado", description = "SUPORTE/ADMIN. Adiciona o usuário logado à equipe sem remover outros técnicos. Não duplica vínculos. Chamado ABERTO passa para EM_ANALISE. Não aceita chamado encerrado.")
+    @Operation(summary = "Assumir chamado", description = "SUPORTE. Adiciona o usuário logado à equipe sem remover outros técnicos. Não duplica vínculos. Chamado ABERTO passa para EM_ANALISE. Não aceita chamado encerrado.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Operação realizada com sucesso"),
             @ApiResponse(responseCode = "401", ref = "#/components/responses/NaoAutenticado"),
@@ -155,13 +155,13 @@ public class ChamadoController {
             @ApiResponse(responseCode = "500", ref = "#/components/responses/ErroInterno")
     })
     @RequestMapping(value="/{id}/assumir",method={RequestMethod.PATCH,RequestMethod.PUT})
-    @PreAuthorize("hasAnyRole('SUPORTE','ADMIN')")
+    @PreAuthorize("hasRole('SUPORTE')")
     public ChamadoResponse assumir(@PathVariable UUID id, @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt) {
 
         return chamadoService.assumir(identificador.interno(id), UsuarioLogado.id(jwt));
     }
 
-    @Operation(summary = "Alterar status", description = "Somente responsável SUPORTE ou ADMIN. Exige chamado atribuído e transição permitida pelo fluxo. Body: novoStatus.")
+    @Operation(summary = "Alterar status", description = "Somente técnico SUPORTE participante. Exige chamado atribuído e transição permitida pelo fluxo. Body: novoStatus.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Operação realizada com sucesso"),
             @ApiResponse(responseCode = "400", ref = "#/components/responses/DadosInvalidos"),
@@ -172,7 +172,7 @@ public class ChamadoController {
             @ApiResponse(responseCode = "500", ref = "#/components/responses/ErroInterno")
     })
     @PatchMapping("/{id}/status")
-    @PreAuthorize("hasAnyRole('CLIENTE','SUPORTE','ADMIN')")
+    @PreAuthorize("hasAnyRole('CLIENTE','SUPORTE')")
     public ChamadoResponse alterarStatus(@PathVariable UUID id,
                                          @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
                                          @Valid @RequestBody AlterarStatusRequest request) {
@@ -180,7 +180,7 @@ public class ChamadoController {
         return chamadoService.alterarStatus(identificador.interno(id), UsuarioLogado.id(jwt), request);
     }
 
-    @Operation(summary = "Alterar categoria", description = "Técnico participante ou ADMIN, durante Em Análise. Registra a decisão manual no histórico e preserva a sugestão original da IA.")
+    @Operation(summary = "Alterar categoria", description = "Técnico SUPORTE participante, durante Em Análise. Registra a decisão manual no histórico e preserva a sugestão original da IA.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Operação realizada com sucesso"),
             @ApiResponse(responseCode = "400", ref = "#/components/responses/DadosInvalidos"),
@@ -190,16 +190,16 @@ public class ChamadoController {
             @ApiResponse(responseCode = "500", ref = "#/components/responses/ErroInterno")
     })
     @PatchMapping("/{id}/categoria")
-    @PreAuthorize("hasAnyRole('SUPORTE','ADMIN')")
+    @PreAuthorize("hasRole('SUPORTE')")
     public ChamadoResponse alterarCategoria(@PathVariable UUID id,
             @AuthenticationPrincipal Jwt jwt,
             @Valid @RequestBody com.cobyte.api.dto.request.AlterarCategoriaRequest request) {
         return chamadoService.alterarCategoria(identificador.interno(id), UsuarioLogado.id(jwt), request);
     }
 
-    @Operation(summary = "Alterar prioridade", description = "Técnico participante ou ADMIN, durante Em Análise. Recalcula o prazo de resolução e registra no histórico.")
+    @Operation(summary = "Alterar prioridade", description = "Técnico SUPORTE participante, durante Em Análise. Recalcula o prazo de resolução e registra no histórico.")
     @PatchMapping("/{id}/prioridade")
-    @PreAuthorize("hasAnyRole('SUPORTE','ADMIN')")
+    @PreAuthorize("hasRole('SUPORTE')")
     public ChamadoResponse alterarPrioridade(@PathVariable UUID id,
                                             @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
                                             @Valid @RequestBody AlterarPrioridadeRequest request) {
@@ -207,7 +207,7 @@ public class ChamadoController {
         return chamadoService.alterarPrioridade(identificador.interno(id), UsuarioLogado.id(jwt), request);
     }
 
-    @Operation(summary = "Atribuir técnico", description = "SUPORTE/ADMIN. tecnicoId deve identificar SUPORTE ou ADMIN. Não aceita chamado encerrado.")
+    @Operation(summary = "Atribuir técnico", description = "SUPORTE participante. tecnicoId deve identificar SUPORTE. Não aceita chamado encerrado.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Operação realizada com sucesso"),
             @ApiResponse(responseCode = "400", ref = "#/components/responses/DadosInvalidos"),
@@ -217,13 +217,13 @@ public class ChamadoController {
             @ApiResponse(responseCode = "409", ref = "#/components/responses/Conflito"),
             @ApiResponse(responseCode = "500", ref = "#/components/responses/ErroInterno")
     })
-    @PutMapping("/{id}/atribuir") @PreAuthorize("hasAnyRole('SUPORTE','ADMIN')")
+    @PutMapping("/{id}/atribuir") @PreAuthorize("hasRole('SUPORTE')")
     public ChamadoResponse atribuir(@PathVariable UUID id,@Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
                                     @Valid @RequestBody com.cobyte.api.dto.request.AtribuirChamadoRequest r) {
 
         return chamadoService.atribuir(identificador.interno(id),UsuarioLogado.id(jwt),r.tecnicoId());
     }
-    @Operation(summary = "Reabrir chamado", description = "Cliente da empresa do chamado, técnico participante ou ADMIN. Aceita somente RESOLVIDO e muda para EM_ATENDIMENTO. Limpa resolução e preserva avaliação, responsável e prazos originais.")
+    @Operation(summary = "Reabrir chamado", description = "Cliente da empresa do chamado ou técnico SUPORTE participante. Aceita somente RESOLVIDO e muda para EM_ATENDIMENTO. Limpa resolução e preserva avaliação, responsável e prazos originais.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Operação realizada com sucesso"),
             @ApiResponse(responseCode = "401", ref = "#/components/responses/NaoAutenticado"),
