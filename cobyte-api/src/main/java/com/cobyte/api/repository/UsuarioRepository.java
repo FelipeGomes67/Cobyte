@@ -32,7 +32,7 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     @org.springframework.data.jpa.repository.Query("select u from Usuario u where u.perfil = com.cobyte.api.model.enums.PerfilUsuario.SUPORTE order by u.id")
     java.util.List<Usuario> buscarSuportesParaDistribuicao();
 
-    java.util.List<Usuario> findByPerfilAndEmpresaIsNullOrderByIdDesc(com.cobyte.api.model.enums.PerfilUsuario perfil);
+    java.util.List<Usuario> findByPerfilAndAprovadoFalseOrderByIdDesc(com.cobyte.api.model.enums.PerfilUsuario perfil);
 
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @org.springframework.data.jpa.repository.Query("select u from Usuario u where u.id = :id")
@@ -43,5 +43,6 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     @org.springframework.data.jpa.repository.Query("select u.id from Usuario u where lower(u.email) = lower(:email)")
     Optional<Long> buscarIdPorEmail(@org.springframework.data.repository.query.Param("email") String email);
     boolean existsByEmail(String email);
+    boolean existsByEmpresaIdAndPerfil(Long empresaId, com.cobyte.api.model.enums.PerfilUsuario perfil);
     java.util.List<Usuario> findByPerfil(com.cobyte.api.model.enums.PerfilUsuario perfil);
 }

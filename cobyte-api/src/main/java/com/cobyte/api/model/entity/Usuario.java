@@ -59,9 +59,17 @@ public class Usuario {
     @Column(nullable = false, columnDefinition = "jsonb")
     private Map<String, Object> preferenciasNotificacao = new HashMap<>();
 
-    // Nulo para SUPORTE e ADMIN (funcionários da COBYTE)
+    @Builder.Default
+    @Column(nullable = false)
+    private boolean aprovado = false;
+
+    // SUPER_ADMIN é global e não pode possuir empresa.
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "empresa_id")
     private Empresa empresa;
 
+    @jakarta.validation.constraints.AssertTrue(message = "Somente SUPER_ADMIN pode ficar sem empresa; os demais perfis exigem vínculo")
+    public boolean isVinculoGlobalValido() {
+        return perfil != null && (perfil == PerfilUsuario.SUPER_ADMIN ? empresa == null : empresa != null);
+    }
 }

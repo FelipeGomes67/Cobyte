@@ -39,7 +39,7 @@ public class PerfilController {
 
     @PostMapping("/api/empresas")
     @ResponseStatus(HttpStatus.CREATED)
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('SUPORTE','ADMIN')")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('SUPER_ADMIN')")
     @Operation(summary = "Cadastrar empresa", description = "SUPORTE/ADMIN. Cadastra empresa ativa com nome e CNPJ único.")
     public com.cobyte.api.dto.response.EmpresaResumoResponse cadastrarEmpresa(@Valid @RequestBody CadastrarEmpresaRequest request) {
         return service.cadastrarEmpresa(request);

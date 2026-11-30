@@ -48,6 +48,8 @@ public class SecurityConfig {
                         // Quarentena permite somente consultar/editar a própria conta.
                         .requestMatchers("/api/auth/me", "/api/usuarios/me", "/api/usuarios/me/senha",
                                 "/api/usuarios/me/foto", "/api/usuarios/alterar-senha").authenticated()
+                        .requestMatchers("/api/super-admin/**").hasRole("SUPER_ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/empresas").hasRole("SUPER_ADMIN")
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/dashboard/**", "/api/relatorios/**", "/api/metricas/**").hasAnyRole("SUPORTE", "ADMIN")
                         // endpoints antigos de laboratório
@@ -87,7 +89,7 @@ public class SecurityConfig {
             if (!usuario.versaoSessaoAtual().equals(jwt.getClaimAsString("versaoSessao"))) {
                 throw new org.springframework.security.oauth2.server.resource.InvalidBearerTokenException("Sessão revogada");
             }
-            boolean pendente = usuario.getPerfil() == com.cobyte.api.model.enums.PerfilUsuario.CLIENTE
+            boolean pendente = !usuario.isAprovado() || usuario.getPerfil() == com.cobyte.api.model.enums.PerfilUsuario.CLIENTE
                     && usuario.getEmpresa() == null;
             return List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority(
                     "ROLE_" + (pendente ? "PENDENTE" : usuario.getPerfil().name())));

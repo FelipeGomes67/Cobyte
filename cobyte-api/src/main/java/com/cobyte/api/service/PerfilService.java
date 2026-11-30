@@ -89,8 +89,12 @@ public class PerfilService {
         String email = normalizar(r.email());
         verificarEmail(email, null);
         validarSenha(r.senha());
+        var empresa = empresas.findById(r.empresaId())
+                .orElseThrow(() -> new ResourceNotFoundException("Empresa não encontrada"));
+        if (!empresa.isAtiva()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Empresa inativa");
         return PerfilResponse.from(usuarios.saveAndFlush(Usuario.builder().nome(r.nome().trim())
-                .email(email).senhaHash(encoder.encode(r.senha())).perfil(PerfilUsuario.CLIENTE).empresa(null).empresaInformada(r.empresaInformada().trim()).build()));
+                .email(email).senhaHash(encoder.encode(r.senha())).perfil(PerfilUsuario.CLIENTE).empresa(empresa).aprovado(false)
+                .empresaInformada(r.empresaInformada() == null ? null : r.empresaInformada().trim()).build()));
     }
 
     @Transactional(readOnly = true)

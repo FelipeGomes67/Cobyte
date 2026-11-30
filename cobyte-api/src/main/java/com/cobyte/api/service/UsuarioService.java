@@ -24,12 +24,16 @@ public class UsuarioService {
             com.cobyte.api.dto.request.AtualizarUsuarioAdminRequest request) {
         var usuario = usuarios.buscarParaAprovacao(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado"));
+        if (usuario.getPerfil() == PerfilUsuario.SUPER_ADMIN || request.perfil() == PerfilUsuario.SUPER_ADMIN) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "O papel SUPER_ADMIN não pode ser alterado pela administração de empresa");
+        }
         if (id.equals(administradorId) && request.perfil() != PerfilUsuario.ADMIN) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Você não pode remover seu próprio acesso de administrador");
         }
-        if (request.perfil() != PerfilUsuario.CLIENTE && request.empresaId() != null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Apenas clientes possuem empresa vinculada");
+        if (request.empresaId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Empresa obrigatória para ADMIN, SUPORTE e CLIENTE");
         }
         com.cobyte.api.model.entity.Empresa empresa = null;
         if (request.empresaId() != null) {
@@ -39,7 +43,8 @@ public class UsuarioService {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Empresa inativa");
             }
         }
-        if (usuario.getPerfil() != request.perfil()) usuario.revogarSessoes();
+        if (usuario.getPerfil() != request.perfil() || usuario.getEmpresa() == null
+                || !usuario.getEmpresa().getId().equals(request.empresaId())) usuario.revogarSessoes();
         usuario.setPerfil(request.perfil());
         usuario.setEmpresa(empresa);
         return UsuarioResponse.from(usuarios.save(usuario));
@@ -47,7 +52,7 @@ public class UsuarioService {
 
     @Transactional(readOnly = true)
     public List<UsuarioResponse> pendentes() {
-        return usuarios.findByPerfilAndEmpresaIsNullOrderByIdDesc(PerfilUsuario.CLIENTE)
+        return usuarios.findByPerfilAndAprovadoFalseOrderByIdDesc(PerfilUsuario.CLIENTE)
                 .stream().map(UsuarioResponse::from).toList();
     }
 
@@ -55,15 +60,19 @@ public class UsuarioService {
     public UsuarioResponse aprovar(Long id, Long empresaId) {
         var usuario = usuarios.buscarParaAprovacao(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado"));
-        if (usuario.getPerfil() != PerfilUsuario.CLIENTE || usuario.getEmpresa() != null) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Usuário não está pendente de vinculação");
+        if (usuario.getPerfil() != PerfilUsuario.CLIENTE || usuario.isAprovado()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Usuário não está pendente de aprovação");
         }
-        var empresa = empresas.findById(empresaId)
+        if (usuario.getEmpresa() == null || (empresaId != null && !usuario.getEmpresa().getId().equals(empresaId))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A aprovação não pode alterar a empresa do cadastro");
+        }
+        var empresa = empresas.findById(usuario.getEmpresa().getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Empresa não encontrada"));
         if (!empresa.isAtiva()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Empresa inativa");
         }
-        usuario.setEmpresa(empresa);
+        usuario.setAprovado(true);
+        usuario.revogarSessoes();
         var salvo = usuarios.save(usuario);
         notificacoes.emitirAprovacaoCadastro(salvo, empresa.getNome());
         return UsuarioResponse.from(salvo);
