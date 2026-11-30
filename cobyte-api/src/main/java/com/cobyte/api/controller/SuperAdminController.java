@@ -21,14 +21,18 @@ import org.springframework.web.bind.annotation.*;
 @PreAuthorize("hasRole('SUPER_ADMIN')")
 public class SuperAdminController {
     private final EmpresaRepository empresas;
+    private final com.cobyte.api.repository.UsuarioRepository usuarios;
     private final PerfilService perfil;
     private final SuperAdminService service;
 
     @GetMapping
     @Transactional(readOnly = true)
-    public PaginaResponse<AdminController.EmpresaAdministracao> listar(@RequestParam(defaultValue = "0") int page) {
-        return PaginaResponse.from(empresas.findAll(PageRequest.of(Math.max(0, page), 20, Sort.by("nome", "id")))
-                .map(e -> new AdminController.EmpresaAdministracao(e.getId(), e.getNome(), e.getCnpj(), e.isAtiva())));
+    public PaginaResponse<EmpresaContratanteResponse> listar(@RequestParam(defaultValue = "0") int page) {
+        var pagina = empresas.findAll(PageRequest.of(Math.max(0, page), 20, Sort.by("nome", "id")));
+        var ids = pagina.getContent().stream().map(com.cobyte.api.model.entity.Empresa::getId).toList();
+        var comAdministrador = ids.isEmpty() ? java.util.Set.<Long>of() : usuarios.buscarEmpresasComAdministrador(ids);
+        return PaginaResponse.from(pagina.map(e -> new EmpresaContratanteResponse(
+                e.getId(), e.getNome(), e.getCnpj(), e.isAtiva(), comAdministrador.contains(e.getId()))));
     }
 
     @PostMapping

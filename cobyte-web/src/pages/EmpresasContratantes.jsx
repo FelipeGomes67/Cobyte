@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Building2, Plus, UserPlus } from 'lucide-react';
+import { Building2, Plus, UserCheck, UserPlus } from 'lucide-react';
 import FormModal from '../components/common/FormModal';
 import EstadoConteudo from '../components/common/EstadoConteudo';
 import { listarEmpresasContratantes, criarEmpresaContratante, criarAdministradorInicial } from '../services/empresaService';
@@ -13,7 +13,6 @@ export default function EmpresasContratantes() {
   const [estado, setEstado] = useState({ carregando: true, erro: '', dados: null });
   const [nova, setNova] = useState(false);
   const [selecionada, setSelecionada] = useState(null);
-  const [criados, setCriados] = useState([]);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
@@ -50,7 +49,11 @@ export default function EmpresasContratantes() {
     emCurso.current = true; setSalvando(true); setErro('');
     try {
       await criarAdministradorInicial(selecionada.id, { nome: String(form.get('nome')).trim(), email: String(form.get('email')).trim(), senha: String(form.get('senha')) });
-      setCriados(prev => [...prev, String(selecionada.id)]);
+      setEstado(prev => ({ ...prev, dados: prev.dados ? {
+        ...prev.dados, content: prev.dados.content.map(e => String(e.id) === String(selecionada.id)
+          ? { ...e, administradorDefinido: true } : e),
+      } : null }));
+      setVersao(v => v + 1);
       setAviso('Administrador inicial criado para ' + selecionada.nome + '. O acesso já está liberado.');
       setSelecionada(null);
     } catch (falha) { setErro(falha.message); }
@@ -94,7 +97,7 @@ export default function EmpresasContratantes() {
               <tbody>{dados.content.map(e => <tr key={e.id}>
                 <td className="admin-registro-nome"><span className="admin-editar"><Building2 size={16} aria-hidden="true" />{e.nome}</span></td><td>{e.cnpj}</td>
                 <td><span className={'admin-badge ' + (e.ativa ? 'admin-badge-ativa' : 'admin-badge-inativa')}>{e.ativa ? 'Ativa' : 'Inativa'}</span></td>
-                <td>{criados.includes(String(e.id)) ? <span className="admin-badge admin-badge-ativa">Administrador criado</span>
+                <td>{e.administradorDefinido ? <span className="admin-badge admin-badge-ativa admin-editar"><UserCheck size={15} aria-hidden="true" /> Administrador definido</span>
                   : <button type="button" className="secondary-button admin-editar" disabled={salvando || !e.ativa} aria-label={'Criar administrador inicial de ' + e.nome} onClick={() => { setErro(''); setSelecionada(e); }}><UserPlus size={16} /> Definir administrador</button>}</td>
               </tr>)}</tbody></table></div> : <EstadoConteudo mensagem="Nenhuma empresa cadastrada. Comece em Nova empresa." />}
           <footer className="chamados-rodape"><span>{dados.totalElements} {dados.totalElements === 1 ? 'empresa' : 'empresas'}</span><nav className="chamados-paginacao" aria-label="Paginação de empresas">

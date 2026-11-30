@@ -45,6 +45,12 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     @org.springframework.data.jpa.repository.Query("select u.id from Usuario u where lower(u.email) = lower(:email)")
     Optional<Long> buscarIdPorEmail(@org.springframework.data.repository.query.Param("email") String email);
     boolean existsByEmail(String email);
+    @org.springframework.data.jpa.repository.Query("""
+            select distinct u.empresa.id from Usuario u where u.empresa.id in :empresaIds
+              and u.perfil = com.cobyte.api.model.enums.PerfilUsuario.ADMIN
+            """)
+    java.util.Set<Long> buscarEmpresasComAdministrador(
+            @org.springframework.data.repository.query.Param("empresaIds") java.util.Collection<Long> empresaIds);
     boolean existsByEmpresaIdAndPerfil(Long empresaId, com.cobyte.api.model.enums.PerfilUsuario perfil);
     java.util.List<Usuario> findByPerfilAndEmpresaIdAndAprovadoTrue(com.cobyte.api.model.enums.PerfilUsuario perfil, Long empresaId);
     java.util.List<Usuario> findByPerfil(com.cobyte.api.model.enums.PerfilUsuario perfil);

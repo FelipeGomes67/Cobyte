@@ -51,7 +51,8 @@ export async function restaurarPoliticaSla(prioridade) {
 }
 export async function listarEmpresasContratantes(page, signal) {
   const { data } = await api.get('/api/super-admin/empresas', { params: { page }, signal });
-  if (!Array.isArray(data?.content) || !Number.isInteger(data.totalPages) || !Number.isInteger(data.totalElements)) {
+  if (!Array.isArray(data?.content) || !Number.isInteger(data.totalPages) || !Number.isInteger(data.totalElements)
+      || !data.content.every(e => e?.id && typeof e.administradorDefinido === 'boolean')) {
     throw new Error('Resposta inválida ao carregar as empresas.');
   }
   return data;
