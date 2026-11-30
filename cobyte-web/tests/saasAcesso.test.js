@@ -13,7 +13,7 @@ test('super admin acessa somente empresas contratantes e a propria conta', () =>
   }
 });
 test('admin da empresa preserva rotas locais sem abrir painel global', () => {
-  for (const caminho of ['/admin/usuarios', '/admin/empresa', '/admin/chamados', '/usuarios-pendentes', '/chamados/id-publico']) {
+  for (const caminho of ['/admin/usuarios', '/admin/empresa', '/admin/chamados', '/usuarios-pendentes']) {
     assert.equal(rotaPermitidaPerfil('ADMIN', caminho), true);
   }
   for (const caminho of ['/super-admin/empresas', '/dashboard', '/chamados/novo', '/relatorios']) {
@@ -43,4 +43,14 @@ test('consulta exige CNPJ completo e normaliza apenas a formatacao aceita pela A
   for (const cnpj of ['', '1234', '1234567890123', 'ABCDEFGHIJKLMN', '123456789012345', '12!345678000190']) {
     assert.equal(cnpjCompleto(cnpj), false);
   }
+});
+
+test('admin da empresa nao abre detalhes por nenhuma rota ou retorno de login', () => {
+  for (const caminho of ['/chamados/id-publico', '/chamado/id-publico', '/dashboard/id-publico',
+    '/todos-chamados/id-publico', '/meus-chamados/id-publico', '/historico/id-publico',
+    '/chamados-empresa/id-publico']) {
+    assert.equal(rotaPermitidaPerfil('ADMIN', caminho), false, caminho);
+    assert.equal(destinoAposLogin('ADMIN', caminho), '/admin/usuarios');
+  }
+  assert.equal(rotaPermitidaPerfil('ADMIN', '/admin/chamados'), true);
 });
