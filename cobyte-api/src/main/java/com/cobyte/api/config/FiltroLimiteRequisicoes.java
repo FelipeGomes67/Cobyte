@@ -27,6 +27,7 @@ final class FiltroLimiteRequisicoes extends OncePerRequestFilter {
         var identidade = SecurityContextHolder.getContext().getAuthentication();
         boolean inferencia = ("POST".equals(metodo) &&
                 (rota.equals("/api/chamados") || rota.equals("/api/chamados/transcrever-audio") ||
+                        rota.equals("/api/admin/empresa/instrucoes-ia/gerar") ||
                         rota.matches("/api/chamados/[^/]+/(transcrever-audio|reclassificar-ia)")));
         boolean reservou = false;
         try {

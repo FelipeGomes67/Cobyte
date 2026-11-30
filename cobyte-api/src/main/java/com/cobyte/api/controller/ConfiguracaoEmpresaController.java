@@ -28,6 +28,14 @@ public class ConfiguracaoEmpresaController {
     public InstrucoesIaEmpresaResponse instrucoes(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody AtualizarInstrucoesIaRequest request) {
         return service.instrucoes(UsuarioLogado.id(jwt), request);
     }
+    @PostMapping("/instrucoes-ia/gerar")
+    @io.swagger.v3.oas.annotations.Operation(summary = "Gerar sugestão de diretrizes da empresa",
+            description = "Somente ADMIN da empresa autenticada. Não salva as diretrizes; exige revisão e PUT posterior.")
+    public InstrucoesIaGeradasResponse gerar(@AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody GerarInstrucoesIaRequest request) {
+        return service.gerarInstrucoes(UsuarioLogado.id(jwt), request);
+    }
+
     @GetMapping("/politicas-sla")
     public List<PoliticaSlaEmpresaResponse> politicas(@AuthenticationPrincipal Jwt jwt) {
         return service.politicas(UsuarioLogado.id(jwt));

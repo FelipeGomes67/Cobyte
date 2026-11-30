@@ -24,6 +24,28 @@ public class ConfiguracaoEmpresaService {
     private final EmpresaRepository empresas;
     private final EmpresaPoliticaSlaRepository politicas;
     private final PoliticaSlaService sla;
+    private final GeradorDiretrizesIaService gerador;
+    private final UsuarioRepository usuarios;
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    public InstrucoesIaGeradasResponse gerarInstrucoes(Long usuarioId, GerarInstrucoesIaRequest request) {
+        Long empresaId = validarGeracao(usuarioId);
+        String texto = gerador.gerar(request.descricaoNegocio());
+        if (!empresaId.equals(validarGeracao(usuarioId)))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Vínculo da empresa alterado durante a geração");
+        return new InstrucoesIaGeradasResponse(texto);
+    }
+
+    private Long validarGeracao(Long usuarioId) {
+        Long empresaId = escopo.empresaId(usuarioId);
+        var usuario = usuarios.findById(usuarioId).orElseThrow();
+        if (usuario.getPerfil() != com.cobyte.api.model.enums.PerfilUsuario.ADMIN || !usuario.isAprovado()
+                || !empresaId.equals(escopo.empresaId(usuario)))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "A geração exige ADMIN ativo da empresa");
+        var empresa = empresas.findById(empresaId).orElseThrow();
+        if (!empresa.isAtiva()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Empresa inativa");
+        return empresaId;
+    }
 
     public InstrucoesIaEmpresaResponse instrucoes(Long usuarioId) {
         var e = empresas.findById(escopo.empresaId(usuarioId)).orElseThrow();
