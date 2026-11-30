@@ -76,6 +76,6 @@ spring:
       base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
       chat:
         options:
-          model: ${OLLAMA_MODEL:llama3.2}
+          model: ${OLLAMA_MODEL:qwen2.5:7b}
           temperature: 0.1
           format: json

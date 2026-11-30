@@ -23,7 +23,7 @@ WEB_PUSH_PRIVATE_KEY:
 WEB_PUSH_SUBJECT:
 
 OLLAMA_BASE_URL: http://localhost:11434
-OLLAMA_MODEL: llama3.2
+OLLAMA_MODEL: qwen2.5:7b
 STT_SERVICE_URL: http://localhost:8000
 # Mesma chave privada (minimo 32 bytes) no processo Python do STT.
 STT_INTERNAL_API_KEY:

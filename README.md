@@ -83,20 +83,14 @@ O Maven Wrapper está no projeto; não é necessário instalar o Maven separadam
 
 ### 1. Preparar o Ollama
 
-Com o Ollama em execução, instale o modelo que será configurado na API:
-
-```powershell
-ollama pull llama3.2
-ollama list
-```
-
-Para usar Qwen 2.5 7B, instale-o e ajuste `OLLAMA_MODEL` na configuração da API:
+Com o Ollama em execução, instale o modelo padrão da API, Qwen 2.5 7B:
 
 ```powershell
 ollama pull qwen2.5:7b
+ollama list
 ```
 
-O padrão do código continua sendo `llama3.2`. Instalar outro modelo não o seleciona automaticamente; o nome configurado deve coincidir com um modelo instalado na máquina que executa o Ollama.
+O padrão do código é `qwen2.5:7b`. A variável `OLLAMA_MODEL` permite substituí-lo; se estiver definida no `.env` ou no IntelliJ IDEA, use `qwen2.5:7b` para manter esse modelo. O nome configurado deve coincidir com um modelo instalado na máquina que executa o Ollama.
 
 A triagem possui timeout e fallback por regras. Uma resposta preenchida pela IA ainda pode estar incorreta; o suporte deve conferir a classificação e os avisos de revisão.
 
@@ -150,7 +144,7 @@ DB_PASSWORD: SUA_SENHA_DO_BANCO
 JWT_SECRET: SUBSTITUA_POR_UMA_CHAVE_ALEATORIA_DE_NO_MINIMO_32_BYTES
 
 OLLAMA_BASE_URL: http://localhost:11434
-OLLAMA_MODEL: llama3.2
+OLLAMA_MODEL: qwen2.5:7b
 STT_SERVICE_URL: http://localhost:8000
 STT_INTERNAL_API_KEY: SUBSTITUA_POR_UMA_CHAVE_ALEATORIA_DE_NO_MINIMO_32_BYTES
 CORS_ALLOWED_ORIGINS: http://localhost:5173
@@ -163,12 +157,6 @@ WEB_PUSH_SUBJECT:
 ```
 
 Substitua os exemplos pelas configurações da sua máquina. No Neon, utilize a URL JDBC do seu banco e o SSL exigido pela conexão, por exemplo `jdbc:postgresql://SEU_HOST/SEU_BANCO?sslmode=require`.
-
-Para selecionar o Qwen, use:
-
-```dotenv
-OLLAMA_MODEL: qwen2.5:7b
-```
 
 A chave JWT precisa ter pelo menos 32 bytes. O `.env` é privado e ignorado pelo Git; não coloque credenciais reais em arquivos versionados.
 
