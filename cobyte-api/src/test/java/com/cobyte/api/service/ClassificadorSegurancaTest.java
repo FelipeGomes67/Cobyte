@@ -17,6 +17,33 @@ class ClassificadorSegurancaTest {
              "justificativaIa":"Operação essencial está bloqueada."}
             """;
 
+    @Test void timeoutLiberaExecucaoEPermiteProximaClassificacao() throws Exception {
+        var iniciou = new java.util.concurrent.CountDownLatch(1);
+        var interrompeu = new java.util.concurrent.CountDownLatch(1);
+        var chamadas = new java.util.concurrent.atomic.AtomicInteger();
+        var classificador = new ClassificadorIaService(ChatClient.builder(prompt -> {
+            if (chamadas.incrementAndGet() == 1) {
+                iniciou.countDown();
+                try { new java.util.concurrent.CountDownLatch(1).await(); }
+                catch (InterruptedException e) {
+                    interrompeu.countDown();
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException("Modelo interrompido", e);
+                }
+            }
+            return new ChatResponse(List.of(new Generation(new AssistantMessage(VALIDO))));
+        }), new ObjectMapper(), 500, 768);
+        try {
+            var resultado = classificador.classificar("Falha", "Não consigo concluir a operação essencial").orElseThrow();
+            assertTrue(iniciou.await(1, java.util.concurrent.TimeUnit.SECONDS));
+            assertTrue(interrompeu.await(1, java.util.concurrent.TimeUnit.SECONDS));
+            assertFalse(resultado.foraDoEscopo());
+            assertTrue(resultado.justificativa().contains("[Emergência]"));
+            var recuperada = classificador.classificar("Falha", "Não consigo concluir a operação essencial").orElseThrow();
+            assertTrue(recuperada.justificativa().contains("[Enriquecida]"));
+        } finally { classificador.encerrar(); }
+    }
+
     @Test void validaContratoCompletoERejeitaSaidaManipulada() {
         assertDoesNotThrow(() -> ClassificadorIaService.validarRespostaEstrita(VALIDO));
         for (String invalido : List.of(
