@@ -12,6 +12,7 @@ import com.cobyte.api.repository.ChamadoRepository;
 import com.cobyte.api.repository.EmpresaRepository;
 import com.cobyte.api.repository.MensagemRepository;
 import com.cobyte.api.repository.UsuarioRepository;
+import com.cobyte.api.dto.ContextoTriagemEmpresa;
 import com.cobyte.api.service.ClassificadorIaService;
 import com.cobyte.api.service.TokenService;
 import java.nio.charset.StandardCharsets;
@@ -58,6 +59,7 @@ class CobyteApiApplicationTests {
     @Autowired MensagemRepository mensagens;
     @Autowired com.cobyte.api.repository.NotificacaoRepository notificacoes;
     @Autowired TokenService tokens;
+    @Autowired com.cobyte.api.repository.ClassificacaoIaRepository classificacoes;
     @MockitoBean ClassificadorIaService classificador;
     @MockitoBean com.cobyte.api.service.TranscricaoService transcritor;
 
@@ -326,7 +328,8 @@ class CobyteApiApplicationTests {
         var png = Base64.getDecoder().decode(
                 "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jL1YAAAAASUVORK5CYII=");
         var arquivo = new MockMultipartFile("arquivos", "evidencia.png", "image/png", png);
-        when(classificador.classificar("Teste de abertura", "Relato de teste")).thenReturn(Optional.empty());
+        when(classificador.classificar(org.mockito.ArgumentMatchers.eq("Teste de abertura"), org.mockito.ArgumentMatchers.eq("Relato de teste"),
+                org.mockito.ArgumentMatchers.any(com.cobyte.api.dto.ContextoTriagemEmpresa.class))).thenReturn(Optional.empty());
         String rota = "/api/chamados";
 
         for (int i = 0; i < 2; i++) {
@@ -909,7 +912,8 @@ class CobyteApiApplicationTests {
         var cliente=usuario("cliente-a",PerfilUsuario.CLIENTE,a);
         http.perform(put("/api/admin/empresa/politicas-sla/ALTA").header("Authorization",bearer(admin))
                 .contentType("application/json").content("{\"minutosPrimeiraResposta\":15,\"minutosResolucao\":75}")).andExpect(status().isOk());
-        when(classificador.classificar(org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.anyString()))
+        when(classificador.classificar(org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.any(com.cobyte.api.dto.ContextoTriagemEmpresa.class)))
                 .thenReturn(Optional.of(new com.cobyte.api.dto.response.ClassificacaoIaResultadoReponse(
                         com.cobyte.api.model.enums.Prioridade.ALTA,com.cobyte.api.model.enums.CategoriaChamado.ERRO_FUNCIONAL,"Análise de teste")));
         var json=new MockMultipartFile("chamado","chamado.json","application/json",
@@ -970,6 +974,155 @@ class CobyteApiApplicationTests {
         http.perform(post("/api/admin/usuarios").header("Authorization",bearer(adminA)).contentType("application/json")
                 .content("{\"nome\":\"Admin indevido\",\"email\":\"indevido@teste.com\",\"senha\":\"SenhaSegura123\",\"perfil\":\"ADMIN\"}"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void aberturasEncaminhamSomenteContextoDaEmpresaDoSolicitante() throws Exception {
+        var a = empresa("00000000000401"); var b = empresa("00000000000402");
+        a.setInstrucoesIa("Processo essencial: liquidação financeira.");
+        b.setInstrucoesIa("Relatórios auxiliares com alternativa manual.");
+        empresas.saveAllAndFlush(java.util.List.of(a, b));
+        when(classificador.classificar(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.any(ContextoTriagemEmpresa.class))).thenAnswer(inv -> {
+            ContextoTriagemEmpresa contexto = inv.getArgument(2);
+            var prioridade = contexto.empresaId().equals(a.getId())
+                    ? com.cobyte.api.model.enums.Prioridade.ALTA : com.cobyte.api.model.enums.Prioridade.MEDIA;
+            return Optional.of(new com.cobyte.api.dto.response.ClassificacaoIaResultadoReponse(prioridade,
+                    com.cobyte.api.model.enums.CategoriaChamado.ERRO_FUNCIONAL, "Classificação contextual de teste."));
+        });
+        for (var e : new Empresa[]{a, b}) {
+            var autor = usuario("cliente-contexto-" + e.getId(), PerfilUsuario.CLIENTE, e);
+            abrirChamadoContextual(autor);
+            entidades.flush();
+            entidades.clear();
+            var c = chamados.findBySolicitanteIdAndEmpresaIdOrderByAbertoEmDesc(autor.getId(), e.getId()).get(0);
+            var ia = classificacoes.findByChamadoId(c.getId()).orElseThrow();
+            var contexto = ContextoTriagemEmpresa.from(e);
+            assertEquals(contexto.versao(), ia.getVersaoContextoEmpresa());
+            assertEquals(contexto.resumo(), ia.getResumoContextoEmpresa());
+            assertEquals(ClassificadorIaService.VERSAO_PROMPT, ia.getVersaoPrompt());
+            var outra = e.getId().equals(a.getId()) ? b : a;
+            org.junit.jupiter.api.Assertions.assertFalse(ia.getResumoContextoEmpresa().contains(outra.getInstrucoesIa()));
+        }
+        var captor = org.mockito.ArgumentCaptor.forClass(ContextoTriagemEmpresa.class);
+        org.mockito.Mockito.verify(classificador, org.mockito.Mockito.times(2)).classificar(
+                org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(), captor.capture());
+        assertEquals(java.util.List.of(a.getId(), b.getId()), captor.getAllValues().stream().map(ContextoTriagemEmpresa::empresaId).toList());
+    }
+
+    @Test
+    void aberturaPreservaSnapshotDoInicioMesmoComMudancaDasInstrucoesDuranteInferencia() throws Exception {
+        var a = empresa("00000000000403");
+        a.setInstrucoesIa("Diretrizes vigentes no início."); empresas.saveAndFlush(a);
+        var original = ContextoTriagemEmpresa.from(a);
+        var cliente = usuario("cliente-snapshot", PerfilUsuario.CLIENTE, a);
+        when(classificador.classificar(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.any(ContextoTriagemEmpresa.class))).thenAnswer(inv -> {
+            assertEquals(original, inv.getArgument(2));
+            a.setInstrucoesIa("Diretrizes alteradas durante a inferência."); empresas.saveAndFlush(a);
+            return Optional.of(new com.cobyte.api.dto.response.ClassificacaoIaResultadoReponse(null, null,
+                    "[Emergência] IA indisponível; confirmar classificação."));
+        });
+        abrirChamadoContextual(cliente);
+        var c = chamados.findBySolicitanteIdAndEmpresaIdOrderByAbertoEmDesc(cliente.getId(), a.getId()).get(0);
+        var ia = classificacoes.findByChamadoId(c.getId()).orElseThrow();
+        assertEquals(original.versao(), ia.getVersaoContextoEmpresa());
+        assertEquals(original.resumo(), ia.getResumoContextoEmpresa());
+        assertNotEquals(ContextoTriagemEmpresa.from(a).versao(), ia.getVersaoContextoEmpresa());
+        org.junit.jupiter.api.Assertions.assertNull(c.getPrioridade());
+    }
+
+    @Test
+    void reclassificacaoRenovaContextoSemApagarDecisaoHumanaENegaEmpresaExterna() throws Exception {
+        var a = empresa("00000000000404"); var b = empresa("00000000000405");
+        a.setInstrucoesIa("Contexto antigo.");
+        var cliente = usuario("cliente-triagem", PerfilUsuario.CLIENTE, a);
+        var c = chamado(cliente, a); c.setStatus(StatusChamado.EM_ANALISE);
+        c.setPrioridade(com.cobyte.api.model.enums.Prioridade.BAIXA);
+        c.setCategoria(com.cobyte.api.model.enums.CategoriaChamado.ERRO_FUNCIONAL);
+        chamados.saveAndFlush(c);
+        var ia = classificacoes.saveAndFlush(com.cobyte.api.model.entity.ClassificacaoIa.builder().chamado(c)
+                .prioridadeFinal(com.cobyte.api.model.enums.Prioridade.BAIXA)
+                .versaoContextoEmpresa(ContextoTriagemEmpresa.from(a).versao()).build());
+        var antiga = ia.getVersaoContextoEmpresa();
+        a.setInstrucoesIa("Contexto atualizado para esta empresa."); empresas.saveAndFlush(a);
+        var novo = ContextoTriagemEmpresa.from(a);
+        when(classificador.classificar(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.eq(novo))).thenReturn(Optional.of(
+                    new com.cobyte.api.dto.response.ClassificacaoIaResultadoReponse(
+                            com.cobyte.api.model.enums.Prioridade.ALTA, com.cobyte.api.model.enums.CategoriaChamado.ERRO_FUNCIONAL,
+                            "Nova sugestão contextual.")));
+        String rota = "/api/chamados/" + c.getIdPublico() + "/reclassificar-ia";
+        for (var papel : new PerfilUsuario[]{PerfilUsuario.ADMIN, PerfilUsuario.SUPORTE}) {
+            http.perform(post(rota).header("Authorization", bearer(usuario("externo-" + papel, papel, b))))
+                    .andExpect(status().isForbidden());
+        }
+        org.mockito.Mockito.verifyNoInteractions(classificador);
+        var admin = usuario("admin-contexto", PerfilUsuario.ADMIN, a);
+        http.perform(post(rota).header("Authorization", bearer(admin))).andExpect(status().isOk());
+        assertEquals(com.cobyte.api.model.enums.Prioridade.BAIXA, c.getPrioridade());
+        assertEquals(com.cobyte.api.model.enums.Prioridade.BAIXA, ia.getPrioridadeFinal());
+        assertEquals(com.cobyte.api.model.enums.Prioridade.ALTA, ia.getPrioridadeSugerida());
+        assertEquals(novo.versao(), ia.getVersaoContextoEmpresa());
+        assertNotEquals(antiga, ia.getVersaoContextoEmpresa());
+        assertEquals(novo.resumo(), ia.getResumoContextoEmpresa());
+        assertEquals(ClassificadorIaService.VERSAO_PROMPT, ia.getVersaoPrompt());
+        // Inferência sem resultado não substitui a última sugestão nem seu snapshot.
+        a.setInstrucoesIa("Configuração posterior sem inferência válida."); empresas.saveAndFlush(a);
+        when(classificador.classificar(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.eq(ContextoTriagemEmpresa.from(a)))).thenReturn(Optional.empty());
+        http.perform(post(rota).header("Authorization", bearer(admin))).andExpect(status().isServiceUnavailable());
+        assertEquals(novo.versao(), ia.getVersaoContextoEmpresa());
+        assertEquals(novo.resumo(), ia.getResumoContextoEmpresa());
+    }
+
+    @Test
+    void cancelamentoAutomaticoTambemRegistraContextoERegistrosLegadosContinuamLegiveis() throws Exception {
+        var a = empresa("00000000000406"); var autor = usuario("cliente-cancelamento", PerfilUsuario.CLIENTE, a);
+        when(classificador.classificar(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.any(ContextoTriagemEmpresa.class))).thenReturn(Optional.of(
+                    new com.cobyte.api.dto.response.ClassificacaoIaResultadoReponse(null, null, "Fora do suporte.",
+                            null, null, null, true, "Relato estritamente pessoal e sem solicitação técnica.")));
+        abrirChamadoContextual(autor);
+        var c = chamados.findBySolicitanteIdAndEmpresaIdOrderByAbertoEmDesc(autor.getId(), a.getId()).get(0);
+        assertEquals(StatusChamado.CANCELADO, c.getStatus());
+        var ia = classificacoes.findByChamadoId(c.getId()).orElseThrow();
+        assertEquals(ContextoTriagemEmpresa.from(a).versao(), ia.getVersaoContextoEmpresa());
+        var legado = chamados.saveAndFlush(Chamado.builder().protocolo("LAB-LEGADO-CONTEXTO")
+                .titulo("Registro legado").descricao("Descrição de teste").solicitante(autor).empresa(a).build());
+        classificacoes.saveAndFlush(com.cobyte.api.model.entity.ClassificacaoIa.builder().chamado(legado)
+                .justificativa("Análise anterior ao contexto.").build());
+        http.perform(get("/api/chamados/" + legado.getIdPublico() + "/classificacao-ia")
+                .header("Authorization", bearer(usuario("admin-legado", PerfilUsuario.ADMIN, a))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.justificativaIa").value("Análise anterior ao contexto."));
+    }
+
+    @Test
+    void reclassificacaoRevalidaEmpresaDoOperadorDepoisDaInferencia() throws Exception {
+        var a = empresa("00000000000407"); var b = empresa("00000000000408");
+        var admin = usuario("admin-race", PerfilUsuario.ADMIN, a);
+        var c = chamado(usuario("cliente-race", PerfilUsuario.CLIENTE, a), a);
+        c.setStatus(StatusChamado.EM_ANALISE); chamados.saveAndFlush(c);
+        var ia = classificacoes.saveAndFlush(com.cobyte.api.model.entity.ClassificacaoIa.builder().chamado(c)
+                .justificativa("Análise anterior preservada.").build());
+        when(classificador.classificar(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.any(ContextoTriagemEmpresa.class))).thenAnswer(inv -> {
+            admin.setEmpresa(b); usuarios.saveAndFlush(admin);
+            return Optional.of(new com.cobyte.api.dto.response.ClassificacaoIaResultadoReponse(null, null, "Nova análise."));
+        });
+        http.perform(post("/api/chamados/" + c.getIdPublico() + "/reclassificar-ia")
+                .header("Authorization", bearer(admin))).andExpect(status().isForbidden());
+        assertEquals("Análise anterior preservada.", ia.getJustificativa());
+        org.junit.jupiter.api.Assertions.assertNull(ia.getVersaoContextoEmpresa());
+    }
+
+    private void abrirChamadoContextual(Usuario autor) throws Exception {
+        var dados = new MockMultipartFile("chamado", "chamado.json", "application/json",
+                "{\"titulo\":\"Exportação\",\"descricao\":\"Erro ao exportar arquivo na tela.\"}".getBytes(StandardCharsets.UTF_8));
+        var arquivo = new MockMultipartFile("arquivos", "evidencia.pdf", "application/pdf",
+                "%PDF-1.7".getBytes(StandardCharsets.UTF_8));
+        http.perform(multipart("/api/chamados").file(dados).file(arquivo).header("Authorization", bearer(autor)))
+                .andExpect(status().isCreated());
     }
 
     private Empresa empresa(String cnpj) {
