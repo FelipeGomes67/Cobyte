@@ -473,3 +473,12 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+.cadastro-cnpj-consulta { display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px; }
+.cadastro-cnpj-consulta input { flex: 1 1 180px; min-width: 0; width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 10px; font: inherit; font-size: 14px; color: #0f172a; background: #f8fafc; }
+.cadastro-cnpj-consulta button { flex: 0 0 auto; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 10px; font: inherit; color: #1e40af; background: #fff; cursor: pointer; }
+.cadastro-cnpj-consulta button:disabled { opacity: .6; cursor: default; }
+.cadastro-empresa-encontrada { display: grid; gap: 5px; margin: 10px 0 0; padding: 12px; border-radius: 8px; border: 1px solid #a7f3d0; background: #ecfdf5; color: #065f46; font-size: 14px; overflow-wrap: anywhere; }
+.cadastro-empresa-encontrada span { font-size: 12px; }
+.cadastro-sucesso { border: 1px solid #a7f3d0; background: #ecfdf5; color: #065f46; font-size: 14px; line-height: 1.5; }
+.cadastro-cnpj-consulta :focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
