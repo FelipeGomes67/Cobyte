@@ -183,7 +183,8 @@ class CobyteApiApplicationTests {
             assertNotEquals(ultimaUrl, url);
             http.perform(get("/api/usuarios/me").header("Authorization", token))
                     .andExpect(status().isOk()).andExpect(jsonPath("fotoPerfil").value(url));
-            var download = http.perform(get(url)).andExpect(status().isOk())
+            http.perform(get(url)).andExpect(status().isUnauthorized());
+            var download = http.perform(get(url).header("Authorization", token)).andExpect(status().isOk())
                     .andExpect(content().contentType("image/png")).andReturn().getResponse().getContentAsByteArray();
             var recarregada = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(download));
             assertEquals(cor, recarregada.getRGB(0, 0));
@@ -478,6 +479,59 @@ class CobyteApiApplicationTests {
 
     private String bearer(Usuario usuario) {
         return "Bearer " + tokens.gerar(usuario).valor();
+    }
+
+    @Test
+    void catalogoDeEmpresasExigeOperacaoEClienteConsultaSomenteSeuVinculo() throws Exception {
+        var propria = empresa("00000000000001");
+        var outra = empresa("00000000000002");
+        var cliente = usuario("cliente", PerfilUsuario.CLIENTE, propria);
+        var pendente = usuario("pendente", PerfilUsuario.CLIENTE, null);
+        var suporte = usuario("suporte", PerfilUsuario.SUPORTE, null);
+        var admin = usuario("admin", PerfilUsuario.ADMIN, null);
+        http.perform(get("/api/empresas")).andExpect(status().isUnauthorized());
+        for (var negado : new Usuario[]{cliente, pendente}) {
+            http.perform(get("/api/empresas").header("Authorization", bearer(negado)))
+                    .andExpect(status().isForbidden());
+            http.perform(get("/api/admin/empresas").header("Authorization", bearer(negado)))
+                    .andExpect(status().isForbidden());
+        }
+        for (var operador : new Usuario[]{suporte, admin}) {
+            http.perform(get("/api/empresas").header("Authorization", bearer(operador)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+        }
+        http.perform(get("/api/usuarios/me").header("Authorization", bearer(cliente)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.empresaId").value(propria.getId().intValue()));
+        org.junit.jupiter.api.Assertions.assertNotEquals(propria.getId(), outra.getId());
+    }
+
+    @Test
+    void fotosExigemLoginEDonoOuOperacaoSemCache() throws Exception {
+        var empresa = empresa("00000000000001");
+        var dono = usuario("dono", PerfilUsuario.CLIENTE, empresa);
+        var colega = usuario("colega", PerfilUsuario.CLIENTE, empresa);
+        var externo = usuario("externo", PerfilUsuario.CLIENTE, empresa("00000000000002"));
+        var suporte = usuario("suporte", PerfilUsuario.SUPORTE, null);
+        var admin = usuario("admin", PerfilUsuario.ADMIN, null);
+        var pendente = usuario("pendente", PerfilUsuario.CLIENTE, null);
+        byte[] png = Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aG1sAAAAASUVORK5CYII=");
+        for (var autor : new Usuario[]{dono, pendente}) {
+            http.perform(multipart("/api/usuarios/me/foto").file(new MockMultipartFile("foto", "foto.png", "image/png", png))
+                    .header("Authorization", bearer(autor))).andExpect(status().isOk());
+            String rota = "/api/usuarios/" + autor.getId() + "/foto";
+            http.perform(get(rota)).andExpect(status().isUnauthorized());
+            for (var permitido : new Usuario[]{autor, suporte, admin}) {
+                http.perform(get(rota).header("Authorization", bearer(permitido)))
+                        .andExpect(status().isOk()).andExpect(content().contentType("image/png"))
+                        .andExpect(header().string("Cache-Control", "no-store"));
+            }
+            for (var negado : new Usuario[]{colega, externo}) {
+                http.perform(get(rota + "?v=outra-versao").header("Authorization", bearer(negado)))
+                        .andExpect(status().isForbidden());
+            }
+        }
+        http.perform(get("/api/usuarios/9223372036854775807/foto").header("Authorization", bearer(dono)))
+                .andExpect(status().isForbidden());
     }
 
     private Empresa empresa(String cnpj) {
