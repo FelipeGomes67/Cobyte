@@ -103,7 +103,7 @@ public class ClassificadorIaService {
             }, new ThreadPoolExecutor.AbortPolicy());
 
     public ClassificadorIaService(ChatClient.Builder builder, ObjectMapper mapper,
-                                  @Value("${cobyte.ia.timeout-ms:30000}") long timeoutMs,
+                                  @Value("${cobyte.ia.timeout-ms:60000}") long timeoutMs,
                                   @Value("${cobyte.ia.max-tokens:768}") int maxTokens) {
         if (timeoutMs <= 0) throw new IllegalArgumentException("Timeout de IA deve ser positivo");
         this.chatClient = builder.build();
@@ -269,7 +269,7 @@ public class ClassificadorIaService {
     private org.springframework.ai.chat.model.ChatResponse chamarModelo(String entrada) {
         try {
             return chatClient.prompt()
-                    .options(OllamaChatOptions.builder().temperature(0.0).format(schema).numCtx(8192).numPredict(maxTokens))
+                    .options(OllamaChatOptions.builder().temperature(0.0).format(schema).numCtx(8192).numPredict(maxTokens).keepAlive("15m"))
                     .system(INSTRUCAO)
                     .user(u -> u.text("{relato}").param("relato", entrada)).call().chatResponse();
         } catch (RuntimeException e) {
