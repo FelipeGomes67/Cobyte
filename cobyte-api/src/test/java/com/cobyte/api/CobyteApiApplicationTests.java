@@ -536,6 +536,32 @@ class CobyteApiApplicationTests {
     }
 
     @Test
+    void catalogoGlobalInformaAdministradorExistenteMesmoComAcessoDesativado() throws Exception {
+        var semAdmin = empresa("00000000000171");
+        var comAdmin = empresa("00000000000172");
+        var global = usuario("global-catalogo", PerfilUsuario.SUPER_ADMIN, null);
+        var admin = usuario("admin-catalogo", PerfilUsuario.ADMIN, comAdmin);
+        admin.setAprovado(false);
+        usuarios.saveAndFlush(admin);
+        String rota = "/api/super-admin/empresas";
+        String token = bearer(global);
+        http.perform(get(rota).header("Authorization", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[?(@.id == " + semAdmin.getId() + ")].administradorDefinido")
+                        .value(org.hamcrest.Matchers.contains(false)))
+                .andExpect(jsonPath("$.content[?(@.id == " + comAdmin.getId() + ")].administradorDefinido")
+                        .value(org.hamcrest.Matchers.contains(true)));
+        http.perform(post("/api/super-admin/empresas/" + semAdmin.getId() + "/administrador-inicial")
+                .header("Authorization", token).contentType("application/json").content("""
+                    {"nome":"Admin novo","email":"novo-catalogo@teste.com","senha":"senhaSegura123"}
+                    """)).andExpect(status().isCreated());
+        http.perform(get(rota).header("Authorization", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[?(@.id == " + semAdmin.getId() + ")].administradorDefinido")
+                        .value(org.hamcrest.Matchers.contains(true)));
+    }
+
+    @Test
     void administradorNaoPromoveNemAlteraSuperAdmin() throws Exception {
         var e = empresa("00000000000113");
         var admin = usuario("administrador", PerfilUsuario.ADMIN, e);
