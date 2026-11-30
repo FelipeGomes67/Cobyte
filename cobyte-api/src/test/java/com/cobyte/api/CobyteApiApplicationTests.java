@@ -183,7 +183,7 @@ class CobyteApiApplicationTests {
             assertNotEquals(ultimaUrl, url);
             http.perform(get("/api/usuarios/me").header("Authorization", token))
                     .andExpect(status().isOk()).andExpect(jsonPath("fotoPerfil").value(url));
-            var download = http.perform(get(url)).andExpect(status().isOk())
+            var download = http.perform(get(url).header("Authorization", token)).andExpect(status().isOk())
                     .andExpect(content().contentType("image/png")).andReturn().getResponse().getContentAsByteArray();
             var recarregada = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(download));
             assertEquals(cor, recarregada.getRGB(0, 0));
@@ -247,7 +247,7 @@ class CobyteApiApplicationTests {
         for (String rota : new String[] {"/api/chamados", "/api/notificacoes", "/api/push/config", "/api/usuarios/pendentes"}) {
             http.perform(get(rota).header("Authorization", token)).andExpect(status().isForbidden());
         }
-        pendente.setEmpresa(empresa("00000000000003"));
+        pendente.setAprovado(true);
         usuarios.saveAndFlush(pendente);
         http.perform(get("/api/notificacoes").header("Authorization", token)).andExpect(status().isOk());
         pendente.revogarSessoes();
@@ -476,6 +476,134 @@ class CobyteApiApplicationTests {
                 .andExpect(status().isTooManyRequests()).andExpect(header().exists("Retry-After"));
     }
 
+    @Test
+    void superAdminGerenciaEmpresasMasNaoAcessaOperacao() throws Exception {
+        var global = usuario("global", PerfilUsuario.SUPER_ADMIN, null);
+        String token = bearer(global);
+        http.perform(get("/api/super-admin/empresas").header("Authorization", token))
+                .andExpect(status().isOk());
+        http.perform(post("/api/super-admin/empresas").header("Authorization", token)
+                .contentType("application/json").content("""
+                    {"nome":"Nova contratante","cnpj":"11222333000181"}
+                    """)).andExpect(status().isCreated());
+        for (String rota : new String[]{"/api/chamados", "/api/metricas/dashboard",
+                "/api/admin/usuarios", "/api/usuarios/pendentes"}) {
+            http.perform(get(rota).header("Authorization", token)).andExpect(status().isForbidden());
+        }
+        http.perform(get("/api/auth/me").header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.perfil").value("SUPER_ADMIN"));
+    }
+
+    @Test
+    void outrosPapeisNaoGerenciamEmpresasNemCriamAdministradorInicial() throws Exception {
+        var e = empresa("00000000000111");
+        for (PerfilUsuario papel : new PerfilUsuario[]{PerfilUsuario.ADMIN, PerfilUsuario.SUPORTE, PerfilUsuario.CLIENTE}) {
+            var operador = usuario("operador-" + papel, papel, e);
+            String token = bearer(operador);
+            http.perform(get("/api/super-admin/empresas").header("Authorization", token))
+                    .andExpect(status().isForbidden());
+            http.perform(post("/api/empresas").header("Authorization", token)
+                    .contentType("application/json").content("""
+                        {"nome":"Outra","cnpj":"11222333000181"}
+                        """)).andExpect(status().isForbidden());
+            http.perform(post("/api/super-admin/empresas/" + e.getId() + "/administrador-inicial")
+                    .header("Authorization", token).contentType("application/json").content("""
+                        {"nome":"Admin","email":"admin@teste.com","senha":"senhaSegura123"}
+                        """)).andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
+    void criaAdministradorInicialVinculadoSemPermitirDuplicacao() throws Exception {
+        var e = empresa("00000000000112");
+        var global = usuario("global", PerfilUsuario.SUPER_ADMIN, null);
+        String rota = "/api/super-admin/empresas/" + e.getId() + "/administrador-inicial";
+        String corpo = """
+                {"nome":"Admin inicial","email":"inicial@teste.com","senha":"senhaSegura123"}
+                """;
+        http.perform(post(rota).header("Authorization", bearer(global)).contentType("application/json").content(corpo))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.perfil").value("ADMIN"))
+                .andExpect(jsonPath("$.empresaId").value(e.getId().intValue()))
+                .andExpect(jsonPath("$.senhaHash").doesNotExist());
+        var salvo = usuarios.findByEmailIgnoreCase("inicial@teste.com").orElseThrow();
+        org.junit.jupiter.api.Assertions.assertTrue(new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder()
+                .matches("senhaSegura123", salvo.getSenhaHash()));
+        http.perform(post(rota).header("Authorization", bearer(global)).contentType("application/json").content(corpo))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void administradorNaoPromoveNemAlteraSuperAdmin() throws Exception {
+        var e = empresa("00000000000113");
+        var admin = usuario("administrador", PerfilUsuario.ADMIN, e);
+        var cliente = usuario("alvo", PerfilUsuario.CLIENTE, e);
+        var global = usuario("global", PerfilUsuario.SUPER_ADMIN, null);
+        http.perform(patch("/api/admin/usuarios/" + cliente.getId()).header("Authorization", bearer(admin))
+                .contentType("application/json").content("{\"perfil\":\"SUPER_ADMIN\"}"))
+                .andExpect(status().isForbidden());
+        http.perform(patch("/api/admin/usuarios/" + global.getId()).header("Authorization", bearer(admin))
+                .contentType("application/json").content("{\"perfil\":\"CLIENTE\",\"empresaId\":" + e.getId() + "}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void cadastroExigeEmpresaExistenteEAprovacaoAntesDoLogin() throws Exception {
+        var e = empresa("00000000000114");
+        var admin = usuario("admin-aprovador", PerfilUsuario.ADMIN, e);
+        String cadastro = """
+                {"nome":"Novo cliente","email":"novo@teste.com","senha":"SenhaSegura123","empresaId":%d}
+                """.formatted(e.getId());
+        http.perform(post("/api/auth/cadastrar").contentType("application/json").content("""
+                {"nome":"Sem empresa","email":"sem@teste.com","senha":"SenhaSegura123"}
+                """)).andExpect(status().isBadRequest());
+        http.perform(post("/api/auth/cadastrar").contentType("application/json").content(cadastro))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.empresaId").value(e.getId().intValue()));
+        var novo = usuarios.findByEmailIgnoreCase("novo@teste.com").orElseThrow();
+        org.junit.jupiter.api.Assertions.assertFalse(novo.isAprovado());
+        String login = """
+                {"email":"novo@teste.com","senha":"SenhaSegura123"}
+                """;
+        http.perform(post("/api/auth/login").contentType("application/json").content(login))
+                .andExpect(status().isForbidden());
+        http.perform(patch("/api/usuarios/" + novo.getId() + "/aprovar").header("Authorization", bearer(admin))
+                .contentType("application/json").content("{}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.aprovado").value(true));
+        http.perform(post("/api/auth/login").contentType("application/json").content(login))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.token").isNotEmpty());
+        http.perform(patch("/api/usuarios/" + novo.getId() + "/aprovar").header("Authorization", bearer(admin))
+                .contentType("application/json").content("{}")).andExpect(status().isConflict());
+    }
+
+    @Test
+    void aprovacaoNaoPodeTrocarEmpresaDoCadastro() throws Exception {
+        var e = empresa("00000000000115");
+        var outra = empresa("00000000000116");
+        var admin = usuario("admin-aprovador", PerfilUsuario.ADMIN, e);
+        var pendente = usuario("pendente", PerfilUsuario.CLIENTE, e);
+        http.perform(patch("/api/usuarios/" + pendente.getId() + "/aprovar").header("Authorization", bearer(admin))
+                .contentType("application/json").content("{\"empresaId\":" + outra.getId() + "}"))
+                .andExpect(status().isBadRequest());
+        org.junit.jupiter.api.Assertions.assertFalse(pendente.isAprovado());
+        assertEquals(e.getId(), pendente.getEmpresa().getId());
+    }
+
+    @Test
+    void entidadeExigeEmpresaParaPapeisLocaisEProibeEmpresaNoGlobal() {
+        try (var factory = jakarta.validation.Validation.buildDefaultValidatorFactory()) {
+            var validator = factory.getValidator();
+            for (PerfilUsuario papel : new PerfilUsuario[]{PerfilUsuario.CLIENTE, PerfilUsuario.SUPORTE, PerfilUsuario.ADMIN}) {
+                var u = Usuario.builder().perfil(papel).build();
+                org.junit.jupiter.api.Assertions.assertFalse(validator.validate(u).isEmpty());
+                u.setEmpresa(Empresa.builder().id(1L).build());
+                org.junit.jupiter.api.Assertions.assertTrue(validator.validate(u).isEmpty());
+            }
+            var global = Usuario.builder().perfil(PerfilUsuario.SUPER_ADMIN).build();
+            org.junit.jupiter.api.Assertions.assertTrue(validator.validate(global).isEmpty());
+            global.setEmpresa(Empresa.builder().id(1L).build());
+            org.junit.jupiter.api.Assertions.assertFalse(validator.validate(global).isEmpty());
+        }
+    }
+
     private String bearer(Usuario usuario) {
         return "Bearer " + tokens.gerar(usuario).valor();
     }
@@ -539,7 +667,8 @@ class CobyteApiApplicationTests {
 
     private Usuario usuario(String nome, PerfilUsuario perfil, Empresa empresa) {
         return usuarios.saveAndFlush(Usuario.builder().nome(nome).email(nome + "@example.com")
-                .senhaHash("valor-sintetico").perfil(perfil).empresa(empresa).build());
+                .senhaHash("valor-sintetico").perfil(perfil).empresa(perfil == PerfilUsuario.SUPER_ADMIN ? null : empresa != null ? empresa : empresas.findAll().stream().findFirst().orElseGet(() -> empresa("99999999999999")))
+                .aprovado(!nome.equals("pendente")).build());
     }
 
     private Chamado chamado(Usuario autor, Empresa empresa) {

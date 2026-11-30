@@ -34,6 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class RecuperacaoSenhaFluxoTest {
     @Autowired MockMvc http;
     @Autowired UsuarioRepository usuarios;
+    @Autowired com.cobyte.api.repository.EmpresaRepository empresas;
     @Autowired RecuperacaoSenhaRepository recuperacoes;
     @Autowired PasswordEncoder senhas;
     @Autowired TokenService tokens;
@@ -130,7 +131,8 @@ class RecuperacaoSenhaFluxoTest {
 
     private Usuario conta(String nome) {
         return usuarios.saveAndFlush(Usuario.builder().nome(nome).email(nome + "@exemplo.com")
-                .senhaHash(senhas.encode("SenhaOriginal123")).perfil(PerfilUsuario.CLIENTE).build());
+                .senhaHash(senhas.encode("SenhaOriginal123")).perfil(PerfilUsuario.CLIENTE).aprovado(true)
+                .empresa(empresas.saveAndFlush(com.cobyte.api.model.entity.Empresa.builder().nome("Teste").cnpj(String.format("%014d", Math.abs((long) nome.hashCode()))).build())).build());
     }
 
     @Test
