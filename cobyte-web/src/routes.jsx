@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import AppLayout from './components/layout/AppLayout';
 import UsuariosPendentes from './pages/UsuariosPendentes';
@@ -13,15 +14,15 @@ import { useAutenticacao } from './hooks/useAuth';
 import { obterToken } from './services/api';
 import { rotaInicial, rotaPermitidaPerfil } from './utils/rotasAdmin';
 
-import ChamadosAdmin from './pages/ChamadosAdmin';
-import Administracao from './pages/Administracao';
-import ConfiguracaoEmpresa from './pages/ConfiguracaoEmpresa';
-import EmpresasContratantes from './pages/EmpresasContratantes';
-import ProfilePage from './pages/Perfil';
-import ReportsPage from './pages/Relatorios';
-import SettingsPage from './pages/Configuracoes';
-import DashboardPage from './pages/Dashboard';
-import DetalhesChamado from './pages/DetalhesChamado';
+const ChamadosAdmin = lazy(() => import('./pages/ChamadosAdmin'));
+const Administracao = lazy(() => import('./pages/Administracao'));
+const ConfiguracaoEmpresa = lazy(() => import('./pages/ConfiguracaoEmpresa'));
+const EmpresasContratantes = lazy(() => import('./pages/EmpresasContratantes'));
+const ProfilePage = lazy(() => import('./pages/Perfil'));
+const ReportsPage = lazy(() => import('./pages/Relatorios'));
+const SettingsPage = lazy(() => import('./pages/Configuracoes'));
+const DashboardPage = lazy(() => import('./pages/Dashboard'));
+const DetalhesChamado = lazy(() => import('./pages/DetalhesChamado'));
 
 export function ProtectedRoute() {
   const { usuario, inicializando } = useAutenticacao();
@@ -102,6 +103,7 @@ function RotaRaiz() {
 export default function RotasAplicacao() {
   return (
     <BrowserRouter>
+      <Suspense fallback={<main className="auth-screen" role="status">Carregando página...</main>}>
       <Routes>
         <Route path="/" element={<RotaRaiz />} />
         <Route path="/esqueci-senha" element={<PublicRoute><EsqueciSenha /></PublicRoute>} />
@@ -173,6 +175,7 @@ export default function RotasAplicacao() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }
