@@ -166,19 +166,14 @@ function MonthlyHighlights({ trend, year }) {
 
 export default function ReportsPage() {
   const { tickets: todos, loading, error } = useTickets();
-  const [empresa, setEmpresa] = useState("");
   const [tecnico, setTecnico] = useState("");
   const [inicio, setInicio] = useState("");
   const [fim, setFim] = useState("");
-  const empresas = [
-    ...new Set(todos.map((t) => t.empresa).filter(Boolean)),
-  ].sort();
   const tecnicos = [
     ...new Set(todos.map((t) => t.assigneeName).filter(Boolean)),
   ].sort();
   const tickets = todos.filter(
     (t) =>
-      (!empresa || t.empresa === empresa) &&
       (!tecnico || t.assigneeName === tecnico) &&
       (!inicio || t.createdAt?.slice(0, 10) >= inicio) &&
       (!fim || t.createdAt?.slice(0, 10) <= fim),
@@ -186,7 +181,9 @@ export default function ReportsPage() {
   const agrupar = (campo) =>
     Object.entries(
       tickets.reduce((acc, t) => {
-        const nome = t[campo] || "Não informado";
+        const nome = campo === "origem"
+          ? ["VOZ", "AUDIO_VOZ"].includes(t.origem) ? "Voz" : t.origem ? "Texto" : "Não informado"
+          : t[campo] || "Não informado";
         acc[nome] = (acc[nome] || 0) + 1;
         return acc;
       }, {}),
@@ -219,15 +216,6 @@ export default function ReportsPage() {
       <PageHeading />
       <div className="panel relatorio-filtros">
         <label>
-          Empresa
-          <select value={empresa} onChange={(e) => setEmpresa(e.target.value)}>
-            <option value="">Todas</option>
-            {empresas.map((n) => (
-              <option key={n}>{n}</option>
-            ))}
-          </select>
-        </label>
-        <label>
           Técnico responsável
           <select value={tecnico} onChange={(e) => setTecnico(e.target.value)}>
             <option value="">Todos</option>
@@ -258,7 +246,6 @@ export default function ReportsPage() {
           type="button"
           className="secondary-button relatorio-limpar-filtros"
           onClick={() => {
-            setEmpresa("");
             setTecnico("");
             setInicio("");
             setFim("");
@@ -303,8 +290,8 @@ export default function ReportsPage() {
       </div>
       <div className="empresa-graficos" style={{ marginBottom: 20 }}>
         <BarrasResumo
-          titulo="Chamados por empresa"
-          itens={agrupar("empresa")}
+          titulo="Chamados por origem"
+          itens={agrupar("origem")}
         />
         <BarrasResumo
           titulo="Chamados por técnico responsável"

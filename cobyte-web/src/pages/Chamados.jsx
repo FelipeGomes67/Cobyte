@@ -57,7 +57,7 @@ export function TicketsPage({ mode }) {
       ? "Histórico de chamados"
       : mode === "mine" || !ehSuporte
         ? "Meus chamados"
-        : "Todos os chamados";
+        : "Chamados da empresa";
 
   const createButton = ehCliente ? (
     <button
@@ -86,6 +86,7 @@ export function TicketsPage({ mode }) {
       )}
       {!loading && (!error || chamadosApi.length > 0) && (
         <TabelaChamados
+          ocultarEmpresa
           ocultarFiltroResponsavel={
             mode === "mine" || (!ehSuporte && mode !== "history")
           }

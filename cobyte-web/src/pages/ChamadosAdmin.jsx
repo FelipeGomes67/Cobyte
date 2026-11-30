@@ -41,14 +41,14 @@ export default function ChamadosAdmin() {
   return <div className="chamados-admin">
     <div className="page-heading">
       <div><div className="eyebrow">Central de Suporte</div><h1>Gerenciar chamados</h1>
-        <p>Consulte os chamados e gerencie a exclusão definitiva dos registros.</p></div>
+        <p>Consulte os chamados da sua empresa e gerencie a exclusão definitiva dos registros.</p></div>
     </div>
     {aviso && <div className="chamados-admin-aviso" role="status">{aviso}</div>}
     {loading && <EstadoConteudo tipo="carregando" mensagem="Carregando chamados..." />}
     {error && <EstadoConteudo tipo="erro" mensagem={error} onTentar={() => setTentativa(v => v + 1)} />}
     {!loading && (!error || tickets.length > 0) && <TabelaChamados
       tickets={tickets.filter(c => !excluidos.includes(c.id))}
-      query={busca} onSearch={setBusca} todosStatus vincularCodigo={false} tamanhoPagina={20}
+      query={busca} onSearch={setBusca} ocultarEmpresa todosStatus vincularCodigo={false} tamanhoPagina={20}
       titulo="Chamados para gerenciamento"
       renderAcao={c => <button type="button" className="chamados-admin-excluir" disabled={excluindo}
         onClick={() => setSelecionado(c)} aria-label={'Excluir chamado ' + c.protocolo}>
