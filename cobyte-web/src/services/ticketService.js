@@ -66,7 +66,7 @@ export async function criarChamadoApi({
   }
 
   const { data } = await api.post('/chamados', formData, {
-    timeout: 45000,
+    timeout: 90000,
     headers: {
       'Content-Type': 'multipart/form-data',
     },
