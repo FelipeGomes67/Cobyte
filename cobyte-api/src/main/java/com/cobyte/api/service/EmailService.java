@@ -85,7 +85,7 @@ public class EmailService {
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void enviar(EmailNotificacao evento) {
-        if (evento.chamadoId() != null && chamados.buscarIdInterno(evento.chamadoId()).isEmpty()) return;
+        if (evento.chamadoId() != null && !chamados.destinatarioEmailPermitido(evento.chamadoId(), evento.destinatario())) return;
         if (evento.destinatario() == null || evento.destinatario().isBlank()) {
             return;
         }

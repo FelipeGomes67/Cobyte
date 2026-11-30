@@ -54,7 +54,7 @@ public class WebPushService {
  @Async @TransactionalEventListener
  public void enviar(Evento evento) {
   if(!habilitado()) return;
-  if(evento.chamadoId() != null && chamados.buscarIdInterno(evento.chamadoId()).isEmpty()) return;
+  if(evento.chamadoId() != null && !chamados.destinatarioPermitido(evento.chamadoId(), evento.usuarioId())) return;
   try {
    Security.addProvider(new BouncyCastleProvider());
    var push=new PushService(publica,privada,assunto);

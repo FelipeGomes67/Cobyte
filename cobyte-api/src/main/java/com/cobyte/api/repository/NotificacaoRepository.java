@@ -9,17 +9,16 @@ public interface NotificacaoRepository extends JpaRepository<Notificacao,Long> {
             left join c.empresa empresaChamado
             left join n.usuario.empresa empresaUsuario
             where n.usuario.id = :usuarioId and n.lida = false
-              and (:cliente = false or c is null or empresaChamado.id = empresaUsuario.id)
+              and (c is null or empresaChamado.id = empresaUsuario.id)
             """)
-    long contarNaoLidasVisiveis(@org.springframework.data.repository.query.Param("usuarioId") Long usuarioId,
-                              @org.springframework.data.repository.query.Param("cliente") boolean cliente);
+    long contarNaoLidasVisiveis(@org.springframework.data.repository.query.Param("usuarioId") Long usuarioId);
     @Query("""
             select n from Notificacao n
             left join n.chamado c
             left join c.empresa empresaChamado
             left join n.usuario.empresa empresaUsuario
             where n.usuario.id = :usuarioId
-              and (:cliente = false or c is null or empresaChamado.id = empresaUsuario.id)
+              and (c is null or empresaChamado.id = empresaUsuario.id)
               and (:filtro = 'todas'
                    or (:filtro = 'nao-lidas' and n.lida = false)
                    or (:filtro = 'mensagens' and n.tipo = 'MENSAGEM')
@@ -28,7 +27,6 @@ public interface NotificacaoRepository extends JpaRepository<Notificacao,Long> {
             """)
     @EntityGraph(attributePaths = "chamado")
     Page<Notificacao> filtrar(@org.springframework.data.repository.query.Param("usuarioId") Long usuarioId,
-                            @org.springframework.data.repository.query.Param("cliente") boolean cliente,
                             @org.springframework.data.repository.query.Param("filtro") String filtro,
                             Pageable page);
     @EntityGraph(attributePaths="chamado")
@@ -45,8 +43,7 @@ public interface NotificacaoRepository extends JpaRepository<Notificacao,Long> {
     @Query("""
             select n from Notificacao n left join n.chamado c
             where n.id=:id and n.usuario.id=:usuarioId
-              and (n.usuario.perfil <> com.cobyte.api.model.enums.PerfilUsuario.CLIENTE
-                   or c is null or c.empresa.id=n.usuario.empresa.id)
+              and (c is null or c.empresa.id=n.usuario.empresa.id)
             """)
     java.util.Optional<Notificacao> findByIdAndUsuarioId(Long id,Long usuarioId);
     long countByUsuarioIdAndLidaFalse(Long usuarioId);
@@ -55,7 +52,7 @@ public interface NotificacaoRepository extends JpaRepository<Notificacao,Long> {
               and (n.chamado is null or exists (
                   select c.id from Chamado c, Usuario u
                   where c.id=n.chamado.id and u.id=:usuarioId
-                    and (u.perfil <> com.cobyte.api.model.enums.PerfilUsuario.CLIENTE or c.empresa.id=u.empresa.id)
+                    and (c.empresa.id=u.empresa.id)
               ))
             """)
     int marcarTodas(Long usuarioId);
