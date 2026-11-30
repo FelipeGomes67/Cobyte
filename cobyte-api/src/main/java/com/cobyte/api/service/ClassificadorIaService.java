@@ -406,7 +406,7 @@ public class ClassificadorIaService {
 
     private ClassificacaoIaResultadoReponse resultado(Prioridade prioridade, CategoriaChamado categoria,
             String motivo, String titulo, String sintoma, String impacto, String camada) {
-        String sla = prioridade == null || prioridade.minutosResolucao() == null ? "sem SLA" : prioridade.minutosResolucao() + " minutos";
+        String sla = prioridade == null || prioridade == Prioridade.MELHORIA ? "sem SLA" : "definido pela política da empresa";
         return new ClassificacaoIaResultadoReponse(prioridade, categoria,
                 "[" + camada + "] Categoria: " + (categoria == null ? "A definir" : categoria) + ". Prioridade: " + (prioridade == null ? "A definir" : prioridade) + ". SLA: " + sla + ". " + motivo,
                 titulo, null, new ResumoTecnicoIaResponse(sintoma, impacto));

@@ -43,7 +43,7 @@ public class ChamadoService {
 
     private final ChamadoRepository chamadoRepository;
     private final UsuarioRepository usuarioRepository;
-    private final PoliticaSlaRepository politicaSlaRepository;
+    private final PoliticaSlaService politicaSla;
     private final ClassificacaoIaRepository classificacaoIaRepository;
     private final HistoricoChamadoRepository historicoRepository;
     private final ClassificadorIaService classificador;
@@ -347,11 +347,7 @@ public class ChamadoService {
 
         chamado.setPrioridade(nova);
         classificacaoIaRepository.findByChamadoId(chamadoId).ifPresent(ia -> ia.setPrioridadeFinal(nova));
-        if (nova.minutosResolucao() != null && chamado.getAbertoEm() != null) {
-            chamado.setPrazoResolucao(chamado.getAbertoEm().plusMinutes(nova.minutosResolucao()).plus(chamado.duracaoPausasEncerradas()));
-        } else {
-            chamado.setPrazoResolucao(null);
-        }
+        politicaSla.recalcularPrazos(chamado);
 
         registrarHistorico(chamado, usuario, anterior != null ? anterior.name() : null, nova.name());
         chamadoRepository.save(chamado);
@@ -511,16 +507,7 @@ public class ChamadoService {
         chamado.setPrioridade(prioridade);
         chamado.setCategoria(categoria);
 
-        chamado.setPrazoPrimeiraResposta(null);
-        chamado.setPrazoResolucao(null);
-        if (prioridade != null && prioridade.minutosResolucao() != null) {
-            // A regra vigente prevalece sobre políticas antigas já existentes no banco.
-            chamado.setPrazoResolucao(chamado.getAbertoEm().plusMinutes(prioridade.minutosResolucao()));
-            politicaSlaRepository.findByPrioridade(prioridade).ifPresentOrElse(
-                    p -> chamado.setPrazoPrimeiraResposta(chamado.getAbertoEm().plusMinutes(p.getMinutosPrimeiraResposta())),
-                    () -> chamado.setPrazoPrimeiraResposta(chamado.getAbertoEm().plusMinutes(120))
-            );
-        }
+        politicaSla.recalcularPrazos(chamado);
         try {
             atribuirAutomaticamente(chamado);
         } catch (Exception e) {
@@ -539,7 +526,7 @@ public class ChamadoService {
                 .tituloGeradoIa(r.tituloGeradoIa())
                 .sintomaObservadoIa(r.resumoTecnicoIa()==null?null:r.resumoTecnicoIa().sintomaObservado())
                 .impactoOperacionalIa(r.resumoTecnicoIa()==null?null:r.resumoTecnicoIa().impactoOperacional())
-                .slaMetaMinutos(prioridade == null ? null : prioridade.minutosResolucao())
+                .slaMetaMinutos(politicaSla.resolver(chamado.getEmpresa().getId(), prioridade).minutosResolucao())
                 .build()));
 
         try {

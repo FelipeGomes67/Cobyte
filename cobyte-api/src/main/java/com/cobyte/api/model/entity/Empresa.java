@@ -20,6 +20,9 @@ public class Empresa {
     @Column(nullable = false, unique = true, length = 18)
     private String cnpj;
 
+    @Column(name = "instrucoes_ia", columnDefinition = "TEXT")
+    private String instrucoesIa;
+
     @Builder.Default
     @Column(nullable = false)
     private boolean ativa = true;

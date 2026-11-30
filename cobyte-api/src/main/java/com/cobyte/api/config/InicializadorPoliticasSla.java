@@ -20,13 +20,14 @@ public class InicializadorPoliticasSla implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments argumentos) {
         for (var prioridade : Prioridade.values()) {
-            if (prioridade.minutosResolucao() == null) continue;
+            var padrao = com.cobyte.api.service.PoliticaSlaService.padrao(prioridade);
+            if (padrao.minutosResolucao() == null) continue;
             try {
                 transacao.executeWithoutResult(status -> {
                     if (politicas.findByPrioridade(prioridade).isEmpty()) {
                         politicas.saveAndFlush(PoliticaSla.builder().prioridade(prioridade)
-                                .minutosPrimeiraResposta(120)
-                                .minutosResolucao(prioridade.minutosResolucao()).build());
+                                .minutosPrimeiraResposta(padrao.minutosPrimeiraResposta())
+                                .minutosResolucao(padrao.minutosResolucao()).build());
                     }
                 });
             } catch (DataIntegrityViolationException conflito) {

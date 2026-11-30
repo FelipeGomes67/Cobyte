@@ -15,7 +15,7 @@ import java.time.LocalDateTime;
 public class TriagemService {
     private final ChamadoRepository chamados;
     private final ClassificacaoIaRepository classificacoes;
-    private final PoliticaSlaRepository politicas;
+    private final PoliticaSlaService politicaSla;
     private final ClassificadorIaService classificador;
     private final TransactionTemplate tx;
     private final UsuarioRepository usuarios;
@@ -56,16 +56,10 @@ public class TriagemService {
                     && (c.getCategoriaPersonalizada() == null && (c.getCategoria() == null || eraFallback))) {
                 c.setCategoria(r.categoria());
                 c.setPrioridade(r.prioridade());
-                c.setPrazoResolucao(r.prioridade() == null || r.prioridade().minutosResolucao() == null ? null : c.getAbertoEm().plusMinutes(r.prioridade().minutosResolucao()).plus(c.duracaoPausasEncerradas()));
-                c.setPrazoPrimeiraResposta(null);
-                if (r.prioridade() != null && r.prioridade().minutosResolucao() != null) {
-                    int minutos = politicas.findByPrioridade(r.prioridade())
-                            .map(PoliticaSla::getMinutosPrimeiraResposta).orElse(120);
-                    c.setPrazoPrimeiraResposta(c.getAbertoEm().plusMinutes(minutos).plus(c.duracaoPausasEncerradas()));
-                }
+                politicaSla.recalcularPrazos(c);
             }
             ia.setTecnicoSugerido(null);
-            ia.setSlaMetaMinutos(r.prioridade() == null ? null : r.prioridade().minutosResolucao());
+            ia.setSlaMetaMinutos(politicaSla.resolver(c.getEmpresa().getId(), r.prioridade()).minutosResolucao());
             return TriagemResponse.from(classificacoes.save(ia));
         });
     }
