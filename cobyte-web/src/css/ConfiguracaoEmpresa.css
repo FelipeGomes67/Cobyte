@@ -19,3 +19,28 @@
 .empresa-sem-sla { border-top: 1px solid #e2e8f0; padding-top: 20px; }
 @media (max-width: 1100px) { .empresa-sla-row { grid-template-columns: 1fr 1fr; }.empresa-sla-row .admin-acoes { align-self: end; } }
 @media (max-width: 600px) { .empresa-config-card { padding: 18px; }.empresa-sla-row { grid-template-columns: minmax(0, 1fr); gap: 14px; }.empresa-form-footer button { width: 100%; justify-content: center; }.empresa-identidade { padding: 18px; } }
+
+
+.empresa-gerador-ia {
+  margin-bottom: 26px;
+  padding: 20px;
+  border: 1px solid #dbeafe;
+  border-radius: 10px;
+  background: #f8faff;
+}
+.empresa-gerador-titulo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 18px;
+  color: #2563eb;
+}
+.empresa-gerador-titulo h3 { margin: 0; color: #1e3a8a; font: 600 16px var(--font-body); }
+.empresa-config-card .empresa-gerador-ia textarea { min-height: 104px; background: #fff; }
+.empresa-config-card .empresa-gerador-ia > p { margin-top: 10px; font-size: 13px; }
+.empresa-gerador-ia .secondary-button { min-height: 42px; color: #1d4ed8; background: #fff; }
+.empresa-config-card .empresa-gerador-status { color: #1e40af; }
+.empresa-gerador-spinner { animation: empresa-gerador-girar 1s linear infinite; }
+@keyframes empresa-gerador-girar { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .empresa-gerador-spinner { animation: none; } }
+@media (max-width: 600px) { .empresa-gerador-ia { padding: 16px; } }
