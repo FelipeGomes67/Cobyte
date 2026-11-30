@@ -10,8 +10,7 @@ export function rotaInicial(perfil) {
 
 export function rotaPermitidaAdmin(caminho) {
   const rota = caminho.replace(/\/$/, '');
-  if (rotasAdmin.has(rota)) return true;
-  return /^\/(chamado|chamados)\/[^/]+$/.test(rota) && rota !== '/chamados/novo';
+  return rotasAdmin.has(rota);
 }
 
 export function rotaPermitidaPerfil(perfil, caminho) {

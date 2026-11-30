@@ -48,7 +48,7 @@ export default function ChamadosAdmin() {
     {error && <EstadoConteudo tipo="erro" mensagem={error} onTentar={() => setTentativa(v => v + 1)} />}
     {!loading && (!error || tickets.length > 0) && <TabelaChamados
       tickets={tickets.filter(c => !excluidos.includes(c.id))}
-      query={busca} onSearch={setBusca} ocultarEmpresa todosStatus vincularCodigo={false} tamanhoPagina={20}
+      query={busca} onSearch={setBusca} ocultarEmpresa todosStatus permitirDetalhes={false} vincularCodigo={false} tamanhoPagina={20}
       titulo="Chamados para gerenciamento"
       renderAcao={c => <button type="button" className="chamados-admin-excluir" disabled={excluindo}
         onClick={() => setSelecionado(c)} aria-label={'Excluir chamado ' + c.protocolo}>
