@@ -23,6 +23,23 @@ public class AdminController {
     private final com.cobyte.api.service.EscopoEmpresaService escopo;
     private final com.cobyte.api.service.UsuarioService usuarioService;
 
+    @PostMapping("/usuarios")
+    @Transactional
+    @ResponseStatus(org.springframework.http.HttpStatus.CREATED)
+    public UsuarioResponse criarUsuario(
+            @jakarta.validation.Valid @RequestBody com.cobyte.api.dto.request.CriarUsuarioEmpresaRequest request,
+            @org.springframework.security.core.annotation.AuthenticationPrincipal org.springframework.security.oauth2.jwt.Jwt jwt) {
+        return usuarioService.criarNaEmpresa(com.cobyte.api.config.UsuarioLogado.id(jwt), request);
+    }
+
+    @PatchMapping("/usuarios/{id}/acesso")
+    @Transactional
+    public UsuarioResponse alterarAcesso(@PathVariable Long id,
+            @jakarta.validation.Valid @RequestBody com.cobyte.api.dto.request.AlterarAcessoUsuarioRequest request,
+            @org.springframework.security.core.annotation.AuthenticationPrincipal org.springframework.security.oauth2.jwt.Jwt jwt) {
+        return usuarioService.alterarAcesso(id, com.cobyte.api.config.UsuarioLogado.id(jwt), request.ativo());
+    }
+
     @PatchMapping("/usuarios/{id}")
     @Transactional
     public UsuarioResponse atualizarUsuario(@PathVariable Long id,

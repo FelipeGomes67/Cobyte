@@ -19,6 +19,39 @@ public class UsuarioService {
     private final EmpresaRepository empresas;
     private final NotificacaoService notificacoes;
     private final EscopoEmpresaService escopo;
+    private final org.springframework.security.crypto.password.PasswordEncoder encoder;
+
+    @Transactional
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
+    public UsuarioResponse criarNaEmpresa(Long administradorId, com.cobyte.api.dto.request.CriarUsuarioEmpresaRequest request) {
+        exigirPapelGerenciavel(request.perfil());
+        var empresa = empresas.buscarParaAdministracao(escopo.empresaId(administradorId)).orElseThrow();
+        if (!empresa.isAtiva()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Empresa inativa");
+        String email = request.email().trim().toLowerCase(java.util.Locale.ROOT);
+        if (usuarios.findByEmailIgnoreCase(email).isPresent())
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "E-mail já cadastrado");
+        if (request.senha().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Senha deve ter até 72 bytes UTF-8");
+        return UsuarioResponse.from(usuarios.saveAndFlush(com.cobyte.api.model.entity.Usuario.builder()
+                .nome(request.nome().trim()).email(email).senhaHash(encoder.encode(request.senha()))
+                .perfil(request.perfil()).empresa(empresa).aprovado(true).build()));
+    }
+
+    @Transactional
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
+    public UsuarioResponse alterarAcesso(Long id, Long administradorId, boolean ativo) {
+        var usuario = usuarios.buscarParaAprovacao(id).orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado"));
+        escopo.exigirUsuarioDaEmpresa(usuario, administradorId);
+        exigirPapelGerenciavel(usuario.getPerfil());
+        if (usuario.isAprovado() != ativo) usuario.revogarSessoes();
+        usuario.setAprovado(ativo);
+        return UsuarioResponse.from(usuarios.save(usuario));
+    }
+
+    private void exigirPapelGerenciavel(PerfilUsuario perfil) {
+        if (perfil != PerfilUsuario.CLIENTE && perfil != PerfilUsuario.SUPORTE)
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "ADMIN gerencia somente CLIENTE e SUPORTE");
+    }
 
     @Transactional
     public UsuarioResponse atualizarAdministracao(Long id, Long administradorId,
@@ -31,6 +64,10 @@ public class UsuarioService {
         if (usuario.getPerfil() == PerfilUsuario.SUPER_ADMIN || request.perfil() == PerfilUsuario.SUPER_ADMIN) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "O papel SUPER_ADMIN não pode ser alterado pela administração de empresa");
+        }
+        if (!id.equals(administradorId) || request.perfil() != PerfilUsuario.ADMIN) {
+            exigirPapelGerenciavel(usuario.getPerfil());
+            exigirPapelGerenciavel(request.perfil());
         }
         if (id.equals(administradorId) && request.perfil() != PerfilUsuario.ADMIN) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
