@@ -46,8 +46,8 @@ public class PerfilController {
     }
 
     @GetMapping("/api/empresas")
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('CLIENTE','SUPORTE','ADMIN')")
-    @Operation(summary = "Listar empresas ativas", description = "Retorna as empresas ativas, ordenadas por nome. A vinculação de clientes é realizada pelo suporte.")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('SUPORTE','ADMIN')")
+    @Operation(summary = "Listar empresas ativas", description = "SUPORTE/ADMIN. Retorna as empresas ativas, ordenadas por nome. Clientes consultam somente seu vínculo em /api/usuarios/me.")
     public java.util.List<com.cobyte.api.dto.response.EmpresaResumoResponse> empresas() {
         return service.listarEmpresas();
     }
@@ -130,18 +130,20 @@ public class PerfilController {
         return service.removerFoto(UsuarioLogado.id(jwt));
     }
 
-    @Operation(summary = "Visualizar foto de perfil", description = "Retorna o arquivo binário da imagem de perfil do usuário.")
-    @SecurityRequirements
+    @Operation(summary = "Visualizar foto de perfil", description = "Autenticado. Somente a própria foto; SUPORTE/ADMIN podem consultar outras fotos.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Imagem de perfil"),
+            @ApiResponse(responseCode = "401", ref = "#/components/responses/NaoAutenticado"),
+            @ApiResponse(responseCode = "403", ref = "#/components/responses/AcessoNegado"),
             @ApiResponse(responseCode = "404", ref = "#/components/responses/NaoEncontrado")
     })
     @GetMapping("/api/usuarios/{id}/foto")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('SUPORTE','ADMIN') or #id.toString() == authentication.name")
     public ResponseEntity<Resource> foto(@PathVariable Long id) {
         var foto = service.carregarFoto(id);
         return ResponseEntity.ok()
                 .contentType(foto.mediaType())
-                .cacheControl(CacheControl.noCache())
+                .cacheControl(CacheControl.noStore())
                 .body(foto.recurso());
     }
 }
