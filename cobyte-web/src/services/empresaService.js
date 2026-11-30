@@ -34,6 +34,20 @@ export async function obterConfiguracaoEmpresa(signal) {
   }
   return { instrucoes: instrucoes.data.instrucoesIa || '', politicas: sla.data };
 }
+export async function gerarInstrucoesEmpresa(descricaoNegocio, signal) {
+  const descricao = String(descricaoNegocio || '').trim();
+  if (descricao.length < 10 || descricao.length > 1000) {
+    throw new Error('Descreva o negócio com 10 a 1000 caracteres.');
+  }
+  const { data } = await api.post('/api/admin/empresa/instrucoes-ia/gerar',
+    { descricaoNegocio: descricao }, { signal, timeout: 90000 });
+  if (typeof data?.instrucoesIaGeradas !== 'string' || !data.instrucoesIaGeradas.trim()
+      || data.instrucoesIaGeradas.length > 4500) {
+    throw new Error('A IA não retornou diretrizes válidas. Tente gerar novamente.');
+  }
+  return data.instrucoesIaGeradas.trim();
+}
+
 export async function salvarInstrucoesEmpresa(instrucoesIa) {
   const { data } = await api.put('/api/admin/empresa/instrucoes-ia', { instrucoesIa });
   if (!data?.empresaId || !(data.instrucoesIa == null || typeof data.instrucoesIa === 'string')) throw new Error('A API não confirmou as diretrizes.');

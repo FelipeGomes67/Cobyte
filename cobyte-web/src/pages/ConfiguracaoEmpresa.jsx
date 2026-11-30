@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Building2, Clock3, Save, Sparkles } from 'lucide-react';
+import { Building2, Clock3, LoaderCircle, Save, Sparkles } from 'lucide-react';
 import { useAutenticacao } from '../hooks/useAuth';
 import EstadoConteudo from '../components/common/EstadoConteudo';
-import { obterConfiguracaoEmpresa, salvarInstrucoesEmpresa, salvarPoliticaSla, restaurarPoliticaSla } from '../services/empresaService';
+import { obterConfiguracaoEmpresa, gerarInstrucoesEmpresa, salvarInstrucoesEmpresa, salvarPoliticaSla, restaurarPoliticaSla } from '../services/empresaService';
 import '../css/Administracao.css';
 import '../css/ConfiguracaoEmpresa.css';
 
@@ -13,11 +13,14 @@ export default function ConfiguracaoEmpresa() {
   const [tentativa, setTentativa] = useState(0);
   const [instrucoes, setInstrucoes] = useState('');
   const [salvas, setSalvas] = useState('');
+  const [descricaoNegocio, setDescricaoNegocio] = useState('');
   const [edicoes, setEdicoes] = useState({});
   const [ocupado, setOcupado] = useState('');
   const [aviso, setAviso] = useState('');
   const [erro, setErro] = useState('');
   const emCurso = useRef(false);
+  const controleGeracao = useRef(null);
+  const campoInstrucoes = useRef(null);
   useEffect(() => {
     const controle = new AbortController();
     obterConfiguracaoEmpresa(controle.signal).then(dados => {
@@ -28,8 +31,34 @@ export default function ConfiguracaoEmpresa() {
     }).catch(falha => {
       if (!controle.signal.aborted) setEstado({ carregando: false, erro: falha.message, politicas: [] });
     });
-    return () => controle.abort();
+    return () => { controle.abort(); controleGeracao.current?.abort(); };
   }, [tentativa]);
+  async function gerarIa(evento) {
+    evento.preventDefault();
+    if (emCurso.current) return;
+    const descricao = descricaoNegocio.trim();
+    if (descricao.length < 10 || descricao.length > 1000) {
+      setErro('Descreva o negócio com 10 a 1000 caracteres.');
+      return;
+    }
+    const controle = new AbortController();
+    controleGeracao.current = controle;
+    emCurso.current = true; setOcupado('geracao-ia'); setErro(''); setAviso('');
+    try {
+      const texto = await gerarInstrucoesEmpresa(descricao, controle.signal);
+      if (controle.signal.aborted) return;
+      setInstrucoes(texto);
+      setAviso('Sugestão gerada. Revise o texto abaixo e clique em Salvar diretrizes para aplicar à empresa.');
+      requestAnimationFrame(() => campoInstrucoes.current?.focus());
+    } catch (falha) {
+      if (!controle.signal.aborted) setErro(falha.message);
+    } finally {
+      emCurso.current = false;
+      if (!controle.signal.aborted) setOcupado('');
+      if (controleGeracao.current === controle) controleGeracao.current = null;
+    }
+  }
+
   async function salvarIa(evento) {
     evento.preventDefault();
     if (emCurso.current) return;
@@ -76,8 +105,26 @@ export default function ConfiguracaoEmpresa() {
         {aviso && <div className="admin-aviso" role="status">{aviso}</div>}
         {erro && <div className="admin-aviso admin-erro" role="alert">{erro}</div>}
         <section className="panel empresa-config-card"><header><Sparkles size={22} aria-hidden="true" /><div><h2>Diretrizes da triagem por IA</h2><p>Descreva o segmento, os processos essenciais e o impacto de suas falhas. A IA considera esse contexto junto ao relato, sem presumir incidentes.</p></div></header>
+          <form className="empresa-gerador-ia" onSubmit={gerarIa} aria-busy={ocupado === 'geracao-ia'}>
+            <div className="empresa-gerador-titulo"><Sparkles size={18} aria-hidden="true" /><h3>Comece com uma sugestão da IA</h3></div>
+            <label htmlFor="descricao-negocio">Descreva o ramo, horário e sistemas principais da empresa</label>
+            <textarea id="descricao-negocio" rows={3} required minLength={10} maxLength={1000}
+              value={descricaoNegocio} disabled={!!ocupado} aria-describedby="geracao-ia-ajuda"
+              onChange={e => setDescricaoNegocio(e.target.value)}
+              placeholder="Informe o que sua empresa faz, quando opera e quais processos não podem parar." />
+            <p id="geracao-ia-ajuda">A sugestão substituirá o texto abaixo para sua revisão. Nada será salvo automaticamente.</p>
+            <div className="empresa-form-footer">
+              <small>{descricaoNegocio.length}/1000 caracteres</small>
+              <button type="submit" className="secondary-button admin-editar"
+                disabled={!!ocupado || descricaoNegocio.trim().length < 10}>
+                {ocupado === 'geracao-ia' ? <LoaderCircle size={17} className="empresa-gerador-spinner" aria-hidden="true" /> : <Sparkles size={17} aria-hidden="true" />}
+                {ocupado === 'geracao-ia' ? 'Gerando diretrizes...' : 'Gerar diretrizes com IA'}
+              </button>
+            </div>
+            {ocupado === 'geracao-ia' && <p className="empresa-gerador-status" role="status">Preparando uma sugestão para o seu negócio. Isso pode levar até um minuto.</p>}
+          </form>
           <form onSubmit={salvarIa}><label htmlFor="instrucoes-empresa">Contexto da empresa</label>
-            <textarea id="instrucoes-empresa" rows={8} maxLength={6000} value={instrucoes} disabled={!!ocupado} onChange={e => setInstrucoes(e.target.value)} placeholder="Informe quais processos e serviços são essenciais para a operação da empresa." />
+            <textarea ref={campoInstrucoes} id="instrucoes-empresa" rows={8} maxLength={6000} value={instrucoes} disabled={!!ocupado} onChange={e => setInstrucoes(e.target.value)} placeholder="Informe quais processos e serviços são essenciais para a operação da empresa." />
             <div className="empresa-form-footer"><small>{instrucoes.length}/6000 caracteres · Em branco: critérios gerais de suporte.</small>
               <button className="primary-button admin-editar" disabled={!!ocupado || instrucoes === salvas}><Save size={16} />{ocupado === 'ia' ? 'Salvando...' : 'Salvar diretrizes'}</button></div>
           </form>
