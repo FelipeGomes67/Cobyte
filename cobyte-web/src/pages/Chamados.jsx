@@ -57,7 +57,7 @@ export function TicketsPage({ mode }) {
       ? "Histórico de chamados"
       : mode === "mine" || !ehSuporte
         ? "Meus chamados"
-        : "Chamados da empresa";
+        : "Todos os chamados";
 
   const createButton = ehCliente ? (
     <button

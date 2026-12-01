@@ -30,7 +30,7 @@ export default function ChamadosEmpresa() {
       <div className="page-heading">
         <div>
           <div className="eyebrow">Central de Suporte</div>
-          <h1>Chamados da empresa</h1>
+          <h1>Todos os chamados</h1>
           <p>
             {nomeEmpresa
               ? `Acompanhe os chamados da empresa ${nomeEmpresa}.`
@@ -71,7 +71,7 @@ export default function ChamadosEmpresa() {
       {dados.carregando ? (
         <EstadoConteudo
           tipo="carregando"
-          mensagem="Carregando chamados da empresa..."
+          mensagem="Carregando chamados..."
         />
       ) : dados.erro && !dados.chamados.length ? (
         <EstadoConteudo
@@ -86,7 +86,7 @@ export default function ChamadosEmpresa() {
           tickets={chamados}
           query={busca}
           onSearch={definirBusca}
-          titulo="Chamados da empresa"
+          titulo="Todos os chamados"
           historico={historico}
           rotaBase="/chamados-empresa"
         />

@@ -21,7 +21,7 @@ const pageNames = {
   '/dashboard': 'Dashboard',
   '/chamados': 'Chamados',
   '/meus-chamados': 'Meus Chamados',
-  '/chamados-empresa': 'Chamados da empresa',
+  '/chamados-empresa': 'Todos os chamados',
   '/historico': 'Histórico de Chamados',
   '/relatorios': 'Relatórios',
   '/configuracoes': 'Configurações',
