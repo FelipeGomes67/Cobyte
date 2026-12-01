@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { Building2, Clock3, LoaderCircle, Save, Sparkles } from 'lucide-react';
+import { Building2, ClipboardList, Clock3, LoaderCircle, Save, Sparkles } from 'lucide-react';
 import { useAutenticacao } from '../hooks/useAuth';
 import EstadoConteudo from '../components/common/EstadoConteudo';
+import { gerarTextoDiretrizesIa, LIMITES_CAMPOS_DIRETRIZES_IA } from '../utils/diretrizesIaTemplate';
 import { obterConfiguracaoEmpresa, gerarInstrucoesEmpresa, salvarInstrucoesEmpresa, salvarPoliticaSla, restaurarPoliticaSla } from '../services/empresaService';
 import '../css/Administracao.css';
 import '../css/ConfiguracaoEmpresa.css';
 
+const ramos = ['Financeiro / Bancário', 'Saúde / Hospitalar', 'Varejo / E-commerce', 'Indústria / Logística', 'Educação', 'Tecnologia / SaaS', 'Serviços Corporativos', 'Outro'];
+const regimes = ['Horário comercial', 'Turnos estendidos', 'Operação contínua 24/7', 'Híbrido — digital 24/7 e físico comercial'];
 const nomes = { CRITICA: 'Crítica', ALTA: 'Alta', MEDIA: 'Média', BAIXA: 'Baixa', MELHORIA: 'Melhoria' };
 export default function ConfiguracaoEmpresa() {
   const { usuario } = useAutenticacao();
@@ -14,6 +17,9 @@ export default function ConfiguracaoEmpresa() {
   const [instrucoes, setInstrucoes] = useState('');
   const [salvas, setSalvas] = useState('');
   const [descricaoNegocio, setDescricaoNegocio] = useState('');
+  const [camposAssistente, setCamposAssistente] = useState({
+    ramo: '', ramoOutro: '', regimeOperacao: '', sistemasCriticos: '', sistemasInternos: '', informacoesAdicionais: '',
+  });
   const [edicoes, setEdicoes] = useState({});
   const [ocupado, setOcupado] = useState('');
   const [aviso, setAviso] = useState('');
@@ -33,6 +39,35 @@ export default function ConfiguracaoEmpresa() {
     });
     return () => { controle.abort(); controleGeracao.current?.abort(); };
   }, [tentativa]);
+  function focarInicioDasDiretrizes() {
+    requestAnimationFrame(() => {
+      const campo = campoInstrucoes.current;
+      if (!campo) return;
+      campo.focus();
+      campo.setSelectionRange(0, 0);
+      campo.scrollTop = 0;
+    });
+  }
+  function alterarCampoAssistente(campo, valor) {
+    setCamposAssistente(anteriores => ({ ...anteriores, [campo]: valor }));
+  }
+  function gerarComAssistente(evento) {
+    evento.preventDefault();
+    if (emCurso.current) return;
+    setErro(''); setAviso('');
+    try {
+      const texto = gerarTextoDiretrizesIa({
+        ...camposAssistente,
+        ramo: camposAssistente.ramo === 'Outro' ? camposAssistente.ramoOutro : camposAssistente.ramo,
+      });
+      setInstrucoes(texto);
+      setAviso('Rascunho criado a partir dos campos. Revise o texto e clique em Salvar diretrizes para aplicar.');
+      focarInicioDasDiretrizes();
+    } catch (falha) {
+      setErro(falha.message);
+    }
+  }
+
   async function gerarIa(evento) {
     evento.preventDefault();
     if (emCurso.current) return;
@@ -49,7 +84,7 @@ export default function ConfiguracaoEmpresa() {
       if (controle.signal.aborted) return;
       setInstrucoes(texto);
       setAviso('Sugestão gerada. Revise o texto abaixo e clique em Salvar diretrizes para aplicar à empresa.');
-      requestAnimationFrame(() => campoInstrucoes.current?.focus());
+      focarInicioDasDiretrizes();
     } catch (falha) {
       if (!controle.signal.aborted) setErro(falha.message);
     } finally {
@@ -105,6 +140,63 @@ export default function ConfiguracaoEmpresa() {
         {aviso && <div className="admin-aviso" role="status">{aviso}</div>}
         {erro && <div className="admin-aviso admin-erro" role="alert">{erro}</div>}
         <section className="panel empresa-config-card"><header><Sparkles size={22} aria-hidden="true" /><div><h2>Diretrizes da triagem por IA</h2><p>Descreva o segmento, os processos essenciais e o impacto de suas falhas. A IA considera esse contexto junto ao relato, sem presumir incidentes.</p></div></header>
+          <form className="empresa-assistente" onSubmit={gerarComAssistente} aria-labelledby="assistente-diretrizes-titulo">
+            <div className="empresa-assistente-heading"><ClipboardList size={21} aria-hidden="true" /><div>
+              <h3 id="assistente-diretrizes-titulo">Assistente de Preenchimento</h3>
+              <p>Monte um rascunho a partir da operação da sua empresa. Ramo e sistemas essenciais são obrigatórios.</p>
+            </div></div>
+            <div className="empresa-assistente-grid">
+              <div className="empresa-assistente-campo">
+                <label htmlFor="assistente-ramo">Ramo de atuação
+                  <select id="assistente-ramo" required value={camposAssistente.ramo} disabled={!!ocupado}
+                    onChange={e => alterarCampoAssistente('ramo', e.target.value)}>
+                    <option value="">Selecione o ramo</option>
+                    {ramos.map(ramo => <option key={ramo} value={ramo}>{ramo}</option>)}
+                  </select>
+                </label>
+                {camposAssistente.ramo === 'Outro' && <label htmlFor="assistente-outro-ramo">Qual é o ramo da empresa?
+                  <input id="assistente-outro-ramo" required maxLength={LIMITES_CAMPOS_DIRETRIZES_IA.ramo}
+                    value={camposAssistente.ramoOutro} disabled={!!ocupado}
+                    onChange={e => alterarCampoAssistente('ramoOutro', e.target.value)} placeholder="Informe o setor de atuação" />
+                </label>}
+              </div>
+              <label htmlFor="assistente-regime">Regime de funcionamento
+                <select id="assistente-regime" value={camposAssistente.regimeOperacao} disabled={!!ocupado}
+                  onChange={e => alterarCampoAssistente('regimeOperacao', e.target.value)}>
+                  <option value="">Selecione o regime</option>
+                  {regimes.map(regime => <option key={regime} value={regime}>{regime}</option>)}
+                </select>
+              </label>
+              <label htmlFor="assistente-essenciais" className="empresa-assistente-largura-total">Processos e sistemas essenciais (param a operação)
+                <textarea id="assistente-essenciais" rows={3} required maxLength={LIMITES_CAMPOS_DIRETRIZES_IA.sistemasCriticos}
+                  value={camposAssistente.sistemasCriticos} disabled={!!ocupado}
+                  onChange={e => alterarCampoAssistente('sistemasCriticos', e.target.value)}
+                  placeholder="Liste os processos que não podem parar e os sistemas que os sustentam, como atendimento, vendas, pagamentos ou produção." />
+                <small>{camposAssistente.sistemasCriticos.length}/{LIMITES_CAMPOS_DIRETRIZES_IA.sistemasCriticos} caracteres</small>
+              </label>
+              <label htmlFor="assistente-internos" className="empresa-assistente-largura-total">Sistemas administrativos / internos (não param o atendimento)
+                <input id="assistente-internos" maxLength={LIMITES_CAMPOS_DIRETRIZES_IA.sistemasInternos}
+                  value={camposAssistente.sistemasInternos} disabled={!!ocupado}
+                  onChange={e => alterarCampoAssistente('sistemasInternos', e.target.value)}
+                  placeholder="Ex.: intranet, controle de férias ou relatórios internos com alternativa disponível." />
+              </label>
+              <label htmlFor="assistente-adicionais" className="empresa-assistente-largura-total">Informações adicionais e particularidades da empresa
+                <textarea id="assistente-adicionais" rows={3} maxLength={LIMITES_CAMPOS_DIRETRIZES_IA.informacoesAdicionais}
+                  value={camposAssistente.informacoesAdicionais} disabled={!!ocupado}
+                  onChange={e => alterarCampoAssistente('informacoesAdicionais', e.target.value)}
+                  placeholder="Opcional: períodos de fechamento, sazonalidade, unidades com atendimento contínuo ou outras regras da operação." />
+                <small>{camposAssistente.informacoesAdicionais.length}/{LIMITES_CAMPOS_DIRETRIZES_IA.informacoesAdicionais} caracteres · Opcional</small>
+              </label>
+            </div>
+            <div className="empresa-form-footer">
+              <small>O rascunho substituirá o texto abaixo. Nada será salvo automaticamente.</small>
+              <button type="submit" className="secondary-button admin-editar" disabled={!!ocupado}>
+                <ClipboardList size={17} aria-hidden="true" />Gerar diretrizes a partir dos campos
+              </button>
+            </div>
+          </form>
+          <details className="empresa-geracao-opcional">
+            <summary><Sparkles size={17} aria-hidden="true" />Gerar com IA a partir de texto livre</summary>
           <form className="empresa-gerador-ia" onSubmit={gerarIa} aria-busy={ocupado === 'geracao-ia'}>
             <div className="empresa-gerador-titulo"><Sparkles size={18} aria-hidden="true" /><h3>Comece com uma sugestão da IA</h3></div>
             <label htmlFor="descricao-negocio">Descreva o ramo, horário e sistemas principais da empresa</label>
@@ -123,6 +215,7 @@ export default function ConfiguracaoEmpresa() {
             </div>
             {ocupado === 'geracao-ia' && <p className="empresa-gerador-status" role="status">Preparando uma sugestão para o seu negócio. Isso pode levar até um minuto.</p>}
           </form>
+          </details>
           <form onSubmit={salvarIa}><label htmlFor="instrucoes-empresa">Contexto da empresa</label>
             <textarea ref={campoInstrucoes} id="instrucoes-empresa" rows={8} maxLength={6000} value={instrucoes} disabled={!!ocupado} onChange={e => setInstrucoes(e.target.value)} placeholder="Informe quais processos e serviços são essenciais para a operação da empresa." />
             <div className="empresa-form-footer"><small>{instrucoes.length}/6000 caracteres · Em branco: critérios gerais de suporte.</small>
