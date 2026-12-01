@@ -537,11 +537,7 @@ export default function DashboardPage() {
     const intervalo = window.setInterval(() => definirAgora(Date.now()), 1000);
     return () => window.clearInterval(intervalo);
   }, []);
-  const chamadosUsuario =
-    usuario?.role === "support"
-      ? chamados
-      : chamados.filter((chamado) => chamado.ownerId === usuario?.id);
-  const dados = calcularDashboard(chamadosUsuario, agora);
+  const dados = calcularDashboard(chamados, agora);
   if (usuario?.perfil === "CLIENTE") {
     if (carregando)
       return <p role="status">Carregando indicadores da empresa...</p>;

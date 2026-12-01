@@ -1,3 +1,4 @@
+import { chamadosEmAndamento } from "../utils/listagemChamados";
 import EstadoConteudo from "../components/common/EstadoConteudo";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -14,16 +15,11 @@ export default function ChamadosEmpresa() {
       ? usuario.empresa?.nome
       : usuario?.empresa;
   const [busca, definirBusca] = useEstadoUrl("busca", "");
-  const [situacao, definirSituacao] = useEstadoUrl("situacao", "ativos");
   const [tentativa, definirTentativa] = useState(0);
   const { tickets: lista, loading, error } = useTickets("empresa", tentativa);
   const dados = { chamados: lista, carregando: loading, erro: error };
 
-  const encerrados = ["Resolvido", "Fechado", "Cancelado"];
-  const historico = situacao === "encerrados";
-  const chamados = dados.chamados.filter(
-    (chamado) => encerrados.includes(chamado.status) === historico,
-  );
+  const chamados = chamadosEmAndamento(dados.chamados);
 
   return (
     <div className="chamados-empresa-page">
@@ -40,26 +36,6 @@ export default function ChamadosEmpresa() {
         <Link className="primary-button" to="/chamados/novo">
           Novo chamado
         </Link>
-      </div>
-      <div
-        className="empresa-situacao"
-        role="group"
-        aria-label="Situação dos chamados"
-      >
-        <button
-          type="button"
-          aria-pressed={!historico}
-          onClick={() => definirSituacao("ativos")}
-        >
-          Em andamento
-        </button>
-        <button
-          type="button"
-          aria-pressed={historico}
-          onClick={() => definirSituacao("encerrados")}
-        >
-          Encerrados
-        </button>
       </div>
       {dados.erro && dados.chamados.length > 0 && (
         <EstadoConteudo
@@ -82,12 +58,10 @@ export default function ChamadosEmpresa() {
       ) : (
         <TabelaChamados
           ocultarEmpresa
-          key={situacao}
           tickets={chamados}
           query={busca}
           onSearch={definirBusca}
           titulo="Todos os chamados"
-          historico={historico}
           rotaBase="/chamados-empresa"
         />
       )}
