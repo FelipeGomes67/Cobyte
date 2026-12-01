@@ -26,12 +26,13 @@ function diaLocal(valor) {
   return [instante.getFullYear(), String(instante.getMonth() + 1).padStart(2, '0'), String(instante.getDate()).padStart(2, '0')].join('-');
 }
 
-export default function TabelaChamados({ tickets = [], query, onSearch, titulo = 'Solicitações', rotaBase = '/chamados', historico = false, porPrioridade = false, ocultarFiltroResponsavel = false, ocultarEmpresa = false, todosStatus = false, renderAcao, vincularCodigo = true, permitirDetalhes = true, tamanhoPagina = 0 }) {
+export default function TabelaChamados({ tickets = [], query, onSearch, titulo = 'Solicitações', rotaBase = '/chamados', historico = false, porPrioridade = false, ocultarFiltroResponsavel = false, ocultarEmpresa = false, todosStatus = false, renderAcao, vincularCodigo = true, permitirDetalhes = true, tamanhoPagina = 0, selecao = null }) {
   const navegar = useNavigate();
   const [filtros, setFiltros] = useEstadoUrl('filtros', filtrosIniciais);
   const [paginaTexto, setPaginaTexto] = useEstadoUrl('pagina', '1');
   const [avancado, setAvancado] = useEstadoUrl('avancado', false);
   const painelId = useId();
+  const ajudaSelecaoId = useId();
   const [, setParametros] = useSearchParams();
   function limparFiltros() {
     setParametros(anteriores => {
@@ -68,6 +69,22 @@ export default function TabelaChamados({ tickets = [], query, onSearch, titulo =
   const pagina = Math.min(totalPaginas, Math.max(1, Number.parseInt(paginaTexto, 10) || 1));
   const inicio = tamanhoPagina ? (pagina - 1) * tamanhoPagina : 0;
   const visiveis = tamanhoPagina ? filtrados.slice(inicio, inicio + tamanhoPagina) : filtrados;
+  const idsSelecionados = new Set((selecao?.ids || []).map(String));
+  const todosDaPagina = visiveis.length > 0 && visiveis.every(t => idsSelecionados.has(String(t.id)));
+  const parteDaPagina = visiveis.some(t => idsSelecionados.has(String(t.id))) && !todosDaPagina;
+  const foraDaPagina = (selecao?.ids.length || 0) - visiveis.filter(t => idsSelecionados.has(String(t.id))).length;
+  function selecionarPagina(marcar) {
+    const novos = new Set(idsSelecionados);
+    for (const chamado of visiveis) {
+      if (marcar) novos.add(String(chamado.id)); else novos.delete(String(chamado.id));
+    }
+    selecao.onAlterar([...novos]);
+  }
+  function selecionarChamado(chamado, marcar) {
+    const novos = new Set(idsSelecionados);
+    if (marcar) novos.add(String(chamado.id)); else novos.delete(String(chamado.id));
+    selecao.onAlterar([...novos]);
+  }
   return <div className="lista-chamados">
     <div className="chamados-contadores">{cards.map(item => <article key={item.nome} style={{ '--contador-cor': item.cor }}>
       <span>{item.nome}</span><strong>{tickets.filter(t => (porPrioridade ? t.prioridade || t.priority : t.status) === item.nome).length}</strong>
@@ -92,12 +109,31 @@ export default function TabelaChamados({ tickets = [], query, onSearch, titulo =
         {periodoInvalido && <p role="alert">A data final deve ser igual ou posterior à data inicial.</p>}
       </fieldset>
     </div>
+    {selecao && <div className="chamados-selecao-barra">
+      <div><strong role="status" aria-live="polite">{idsSelecionados.size
+        ? idsSelecionados.size + (idsSelecionados.size === 1 ? ' chamado selecionado' : ' chamados selecionados')
+        : 'Selecione chamados para excluir vários de uma vez'}</strong>
+        <p id={ajudaSelecaoId}>{foraDaPagina > 0 ? foraDaPagina + ' fora desta página. ' : ''}A seleção é mantida ao trocar filtros ou páginas.</p>
+      </div>
+      <div className="chamados-selecao-acoes">
+        <button type="button" className="secondary-button" disabled={selecao.desabilitada || !idsSelecionados.size}
+          onClick={() => selecao.onAlterar([])}>Limpar seleção</button>
+        <button type="button" className="chamados-admin-excluir" disabled={selecao.desabilitada || !idsSelecionados.size}
+          onClick={selecao.onExcluir}>Excluir selecionados ({idsSelecionados.size})</button>
+      </div>
+    </div>}
     <section className="panel tickets-panel" aria-label={titulo}><div className="ticket-table-wrap" role="region" tabIndex={0} aria-label="Lista de chamados; role horizontalmente para ver todas as colunas"><table>
-      <thead><tr><th scope="col">Código</th><th scope="col">Chamado</th>{!ocultarEmpresa && <th scope="col">Empresa</th>}<th scope="col">Prioridade</th><th scope="col">Origem</th><th scope="col">{historico ? 'Finalizado em' : 'Abertura'}</th><th scope="col">SLA</th><th scope="col">Status</th><th scope="col">Ação</th></tr></thead>
+      <thead><tr>{selecao && <th scope="col" className="chamados-selecao-coluna">
+        <label className="chamados-selecao-checkbox"><input type="checkbox" checked={todosDaPagina}
+          ref={elemento => { if (elemento) elemento.indeterminate = parteDaPagina; }}
+          disabled={selecao.desabilitada || !visiveis.length} aria-label="Selecionar todos os chamados desta página"
+          aria-describedby={ajudaSelecaoId} onChange={e => selecionarPagina(e.target.checked)} /></label>
+      </th>}<th scope="col">Código</th><th scope="col">Chamado</th>{!ocultarEmpresa && <th scope="col">Empresa</th>}<th scope="col">Prioridade</th><th scope="col">Origem</th><th scope="col">{historico ? 'Finalizado em' : 'Abertura'}</th><th scope="col">SLA</th><th scope="col">Status</th><th scope="col">Ação</th></tr></thead>
       <tbody>{visiveis.map(t => <tr key={t.id} className={permitirDetalhes ? 'chamado-linha-clicavel' : undefined} tabIndex={permitirDetalhes ? 0 : undefined}
         aria-label={permitirDetalhes ? 'Abrir chamado ' + (t.protocolo || t.id) : undefined}
+        aria-selected={selecao ? idsSelecionados.has(String(t.id)) : undefined}
         onClick={evento => {
-          if (!permitirDetalhes || evento.target.closest('a, button, input, select, textarea')) return;
+          if (!permitirDetalhes || evento.target.closest('a, button, input, select, textarea, label')) return;
           navegar(rotaBase + '/' + encodeURIComponent(t.id));
         }}
         onKeyDown={evento => {
@@ -105,6 +141,11 @@ export default function TabelaChamados({ tickets = [], query, onSearch, titulo =
           evento.preventDefault();
           navegar(rotaBase + '/' + encodeURIComponent(t.id));
         }}>
+        {selecao && <td className="chamados-selecao-coluna">
+          <label className="chamados-selecao-checkbox"><input type="checkbox" checked={idsSelecionados.has(String(t.id))}
+            disabled={selecao.desabilitada} aria-label={'Selecionar chamado ' + (t.protocolo || t.id)}
+            onChange={e => selecionarChamado(t, e.target.checked)} /></label>
+        </td>}
         <td>{permitirDetalhes && vincularCodigo ? <Link className="chamado-codigo" to={rotaBase + '/' + encodeURIComponent(t.id)}>{t.protocolo || t.id}</Link> : <span className="ticket-id chamado-codigo">{t.protocolo || t.id}</span>}</td>
         <td><span className="chamado-titulo-resumido" title={t.titulo || t.title}>{resumirTitulo(t.titulo || t.title)}</span>{!historico && !['Resolvido', 'Fechado', 'Cancelado'].includes(t.status) && t.temNovaMensagem && <small className="chamado-nova-mensagem">Nova mensagem</small>}</td>
         {!ocultarEmpresa && <td>{texto(t.empresa)}</td>}<td><ChamadoBadge tipo="prioridade" valor={t.prioridade || t.priority} /></td>
