@@ -142,6 +142,112 @@ class TriagemContextoEmpresaTest {
         assertThrows(IllegalArgumentException.class, () -> new ContextoTriagemEmpresa(null, "", ""));
     }
 
+    private static final ContextoTriagemEmpresa BANCO_SEGMENTO = new ContextoTriagemEmpresa(1L, "Banco A",
+            "Segmento: instituição bancária. Processos essenciais: transferências, pagamentos e contas.");
+    private static final String RELATO_OUTRO_SETOR =
+            "O sistema de controle do oleoduto submarino apresentou falha de comunicação na refinaria.";
+
+    @Test void incompatibilidadeEmpresarialPermiteCancelarMesmoComPalavrasTecnicas() {
+        var resultado = classificarCancelamento(RELATO_OUTRO_SETOR, BANCO_SEGMENTO, true, false, true);
+        assertTrue(resultado.foraDoEscopo());
+        assertTrue(resultado.motivoCancelamento().contains("bancário"));
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {
+            "Falha no computador", "Teclado travou", "Mouse não funciona", "Monitor apagou",
+            "Wi-Fi não conecta", "VPN indisponível", "E-mail não envia", "Impressora não imprime",
+            "Estação de trabalho travou", "Rede interna indisponível", "Acesso corporativo bloqueado"
+    })
+    void tiCorporativaPermaneceProtegidaMesmoComIndicadorErradoDoModelo(String relato) {
+        assertFalse(classificarCancelamento(relato, BANCO_SEGMENTO, true, false, true).foraDoEscopo());
+    }
+
+    @Test void indicadorFalsoOuAusentePreservaProtecaoTecnicaAnterior() {
+        for (Boolean indicador : new Boolean[] { false, null }) {
+            var resultado = classificarCancelamento("Falha ao salvar transferência no sistema",
+                    BANCO_SEGMENTO, indicador, false, null);
+            assertFalse(resultado.foraDoEscopo());
+            assertTrue(resultado.justificativa().contains("Revisão necessária"));
+        }
+    }
+
+    @Test void contextoInexistenteVazioOuEmBrancoNaoLiberaCancelamentoTecnico() {
+        for (ContextoTriagemEmpresa contexto : new ContextoTriagemEmpresa[] {
+                null, new ContextoTriagemEmpresa(1L, "Banco", null),
+                new ContextoTriagemEmpresa(1L, "Banco", "   ") }) {
+            assertFalse(classificarCancelamento(RELATO_OUTRO_SETOR, contexto, true, false, true).foraDoEscopo());
+        }
+    }
+
+    @Test void relatoAmbiguoOuInsuficienteVaiParaRevisaoSemCancelamento() {
+        var resultado = classificarCancelamento("Sistema de um cliente do setor de petróleo com falha",
+                BANCO_SEGMENTO, true, true, true);
+        assertFalse(resultado.foraDoEscopo());
+        assertTrue(resultado.justificativa().contains("Revisão necessária"));
+    }
+
+    @Test void indicadorDeContextoSozinhoNaoDeterminaCancelamento() {
+        String json = resposta(Prioridade.ALTA).getResult().getOutput().getText()
+                .replace("\"foraDoEscopo\":false", "\"foraDoEscopo\":false,\"foraContextoEmpresa\":true,\"cancelar\":false");
+        var classificador = new ClassificadorIaService(cliente(prompt -> respostaJson(json)), new ObjectMapper(), 5000, 768);
+        try {
+            assertFalse(classificador.classificar("Transferência", "Falha ao salvar transferência no sistema",
+                    BANCO_SEGMENTO).orElseThrow().foraDoEscopo());
+        } finally { classificador.encerrar(); }
+    }
+
+    @Test void promptESchemaOrientamExcecaoContextualSemExporNovoCampoNoContratoPublico() {
+        var classificador = new ClassificadorIaService(cliente(prompt -> {
+            String sistema = prompt.getInstructions().get(0).getText();
+            assertTrue(sistema.contains("Uma simples menção"));
+            assertTrue(sistema.contains("nunca cancele"));
+            assertTrue(sistema.contains("Na dúvida"));
+            var formato = new ObjectMapper().valueToTree(((OllamaChatOptions) prompt.getOptions()).getFormat());
+            assertEquals("boolean", formato.path("properties").path("foraContextoEmpresa").path("type").asString());
+            assertFalse(formato.path("properties").path("foraContextoEmpresa").path("default").asBoolean());
+            assertFalse(formato.path("required").toString().contains("foraContextoEmpresa"));
+            return resposta(Prioridade.ALTA);
+        }), new ObjectMapper(), 5000, 768);
+        try {
+            assertTrue(classificador.classificar("Transferência", "Falha ao salvar transferência", BANCO_SEGMENTO)
+                    .orElseThrow().justificativa().contains("[Enriquecida]"));
+        } finally { classificador.encerrar(); }
+    }
+
+    @Test void contratoRejeitaIndicadoresDeContextoComTipoInvalido() {
+        String original = resposta(Prioridade.ALTA).getResult().getOutput().getText();
+        for (String campo : List.of("foraContextoEmpresa", "cancelar")) {
+            for (String valor : List.of("\"true\"", "1", "null")) {
+                String json = original.replace("\"foraDoEscopo\":false",
+                        "\"foraDoEscopo\":false,\"" + campo + "\":" + valor);
+                assertThrows(RuntimeException.class, () -> ClassificadorIaService.validarRespostaEstrita(json));
+            }
+        }
+    }
+
+    private com.cobyte.api.dto.response.ClassificacaoIaResultadoReponse classificarCancelamento(
+            String relato, ContextoTriagemEmpresa contexto, Boolean indicador, boolean insuficiente, Boolean cancelar) {
+        var mapper = new ObjectMapper();
+        var json = (tools.jackson.databind.node.ObjectNode) mapper.readTree(
+                resposta(Prioridade.ALTA).getResult().getOutput().getText());
+        json.put("foraDoEscopo", true);
+        json.put("informacoesInsuficientes", insuficiente);
+        json.put("motivoCancelamento", "A operação de refinaria pertence a outro setor, incompatível com o ramo bancário configurado.");
+        if (indicador != null) json.put("foraContextoEmpresa", indicador);
+        if (cancelar != null) json.put("cancelar", cancelar);
+        var classificador = new ClassificadorIaService(cliente(prompt -> respostaJson(mapper.writeValueAsString(json))),
+                mapper, 5000, 768);
+        try {
+            return (contexto == null ? classificador.classificar("", relato)
+                    : classificador.classificar("", relato, contexto)).orElseThrow();
+        } finally { classificador.encerrar(); }
+    }
+
+    private static ChatResponse respostaJson(String json) {
+        return new ChatResponse(List.of(new Generation(new AssistantMessage(json))));
+    }
+
     /** Preserva opções específicas do provedor, assim como OllamaChatModel em produção. */
     private ChatClient.Builder cliente(java.util.function.Function<org.springframework.ai.chat.prompt.Prompt, ChatResponse> responder) {
         return ChatClient.builder(new org.springframework.ai.chat.model.ChatModel() {
