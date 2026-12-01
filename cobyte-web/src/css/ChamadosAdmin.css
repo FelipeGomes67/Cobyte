@@ -26,3 +26,28 @@
   color: #1e40af;
   overflow-wrap: anywhere;
 }
+
+.chamados-admin .chamados-selecao-barra {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px;
+  margin-bottom: 16px; padding: 16px 18px; border: 1px solid #dbeafe; border-radius: 9px; background: #eff6ff;
+}
+.chamados-selecao-barra strong { color: #1e3a8a; font-size: 14px; font-weight: 600; }
+.chamados-selecao-barra p { margin: 5px 0 0; color: #475569; font-size: 12px; line-height: 1.5; }
+.chamados-selecao-acoes { display: flex; flex-wrap: wrap; gap: 10px; }
+.chamados-selecao-acoes button { min-height: 40px; font-size: 13px; }
+.chamados-admin .chamados-selecao-coluna { width: 48px; min-width: 48px; padding: 6px !important; text-align: center; }
+.chamados-selecao-checkbox { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; cursor: pointer; }
+.chamados-selecao-checkbox input { width: 17px; height: 17px; margin: 0; accent-color: #2563eb; cursor: pointer; }
+.chamados-admin tr[aria-selected="true"] td { background: #eff6ff; }
+.chamados-admin-aviso p { margin: 0 0 8px; }
+.chamados-admin-aviso p:last-child { margin-bottom: 0; }
+.chamados-admin-aviso details { margin-top: 10px; }
+.chamados-admin-aviso summary { cursor: pointer; font-weight: 500; }
+.chamados-admin-aviso ul { max-height: 240px; overflow-y: auto; padding-left: 20px; margin-bottom: 0; }
+.chamados-admin-aviso li + li { margin-top: 7px; }
+.chamados-admin-aviso-erro { border-color: #fecaca; background: #fff7f7; color: #991b1b; }
+@media (max-width: 600px) {
+  .chamados-admin .chamados-selecao-barra { padding: 14px; }
+  .chamados-selecao-acoes { width: 100%; }
+  .chamados-selecao-acoes button { flex: 1 1 auto; }
+}
