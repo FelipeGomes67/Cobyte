@@ -4,6 +4,7 @@ import AvatarUsuario from '../components/layout/AvatarUsuario';
 import ChamadoBadge from '../components/ticket/ChamadoBadge';
 import PreviaAnexo from '../components/ticket/PreviaAnexo';
 import { useState, useEffect, useRef } from 'react';
+import { criarControleDetalheChamado } from '../utils/controleDetalheChamado';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -962,26 +963,30 @@ export default function DetalhesChamado() {
   const [error, setError] = useState(codigo ? null : 'Código do chamado não fornecido.');
   const [reabrindo, setReabrindo] = useState(false);
   const [tentativa, setTentativa] = useState(0);
+  const atualizacoes = useRef(null);
+  const chave = [codigo, usuario?.id, usuario?.perfil, usuario?.empresaId].join(':');
 
   useEffect(() => {
-    let ativo = true;
     if (!codigo) return;
+    const controle = criarControleDetalheChamado(chave);
+    atualizacoes.current = controle;
+    const leitura = controle.iniciarLeitura();
 
     async function carregar() {
       try {
         setLoading(true);
         setChamado(null);
         setError(null);
-        const dados = await obterChamadoPorId(codigo);
-        if (ativo) {
+        const dados = await obterChamadoPorId(codigo, { signal: leitura.signal });
+        if (leitura.vigente()) {
           setChamado(dados);
         }
       } catch (err) {
-        if (ativo) {
+        if (leitura.vigente()) {
           setError(err.message || 'Não foi possível carregar os dados do chamado.');
         }
       } finally {
-        if (ativo) {
+        if (leitura.vigente()) {
           setLoading(false);
         }
       }
@@ -990,9 +995,9 @@ export default function DetalhesChamado() {
     carregar();
 
     return () => {
-      ativo = false;
+      controle.encerrar();
     };
-  }, [codigo, tentativa, usuario?.id, usuario?.perfil, usuario?.empresaId]);
+  }, [codigo, tentativa, chave]);
 
   const origem = caminho.split('/')[1];
   const destino = ['dashboard', 'chamados', 'chamados-empresa', 'meus-chamados', 'historico'].includes(origem)
@@ -1008,6 +1013,8 @@ export default function DetalhesChamado() {
   };
 
   const handleNovaMensagem = (novaMsg) => {
+    const controle = atualizacoes.current;
+    if (!controle?.ativo || controle.chave !== chave) return;
     setChamado(prev => {
       if (!prev) return prev;
       const historicoAtual = Array.isArray(prev.historico) ? prev.historico
@@ -1020,14 +1027,32 @@ export default function DetalhesChamado() {
       };
     });
     // A resposta do cliente pode retomar o status e o prazo no servidor.
-    obterChamadoPorId(codigo)
-      .then(atualizado => setChamado(anterior => anterior ? {
-        ...anterior,
-        ...atualizado,
-        historico: anterior.historico,
-        historicoMensagens: anterior.historicoMensagens,
-      } : atualizado))
-      .catch(() => setError('Mensagem enviada. Atualize a tela para consultar o status e o SLA.'));
+    const leitura = controle.iniciarLeitura();
+    obterChamadoPorId(codigo, { signal: leitura.signal })
+      .then(atualizado => {
+        if (!leitura.vigente()) return;
+        setChamado(anterior => anterior ? {
+          ...anterior,
+          ...atualizado,
+          historico: anterior.historico,
+          historicoMensagens: anterior.historicoMensagens,
+        } : atualizado);
+      })
+      .catch(() => {
+        if (leitura.vigente()) setError('Mensagem enviada. Atualize a tela para consultar o status e o SLA.');
+      });
+  };
+
+  const aplicarAlteracao = (atualizado) => {
+    const controle = atualizacoes.current;
+    if (!controle?.ativo || controle.chave !== chave || String(atualizado.id) !== String(codigo)) return;
+    controle.invalidar();
+    setChamado(anterior => ({
+      ...anterior, ...atualizado,
+      anexos: anterior?.anexos || [],
+      historico: anterior?.historico || [],
+      historicoMensagens: anterior?.historicoMensagens || [],
+    }));
   };
 
   const handleReabrir = async () => {
@@ -1035,7 +1060,7 @@ export default function DetalhesChamado() {
     setReabrindo(true);
     try {
       const atualizado = await reabrirChamado(codigo);
-      setChamado(atualizado);
+      aplicarAlteracao(atualizado);
     } catch (err) {
       setError(err.message || 'Não foi possível reabrir o chamado.');
     } finally {
@@ -1068,13 +1093,7 @@ export default function DetalhesChamado() {
           onNovaMensagem={handleNovaMensagem}
           onReabrir={handleReabrir}
           reabrindo={reabrindo}
-          onChamadoAtualizado={atualizado => setChamado(anterior => ({
-            ...anterior,
-            ...atualizado,
-            anexos: anterior?.anexos || [],
-            historico: anterior?.historico || [],
-            historicoMensagens: anterior?.historicoMensagens || [],
-          }))}
+          onChamadoAtualizado={aplicarAlteracao}
         />
       ) : (
         <>
