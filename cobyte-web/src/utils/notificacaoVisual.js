@@ -2,7 +2,7 @@ import { AlertTriangle, ClockAlert, Siren, ArrowLeftRight, Bell, CircleCheck, Fl
 
 const tipos = {
   CHAMADO_CRITICO: { Icone: Siren, cor: '#b91c1c', fundo: '#fee2e2', destaque: 'notificacao-critica' },
-  SLA_EM_RISCO: { Icone: ClockAlert, cor: '#92400e', fundo: '#fef3c7', destaque: 'notificacao-sla' },
+  SLA_EM_RISCO: { Icone: ClockAlert, cor: '#b91c1c', fundo: '#fee2e2', destaque: 'notificacao-sla' },
   MENSAGEM: { Icone: MessageCircle, cor: '#1d4ed8', fundo: '#dbeafe' },
   STATUS: { Icone: ArrowLeftRight, cor: '#6d28d9', fundo: '#ede9fe' },
   ATRIBUICAO: { Icone: UserRoundPlus, cor: '#047857', fundo: '#d1fae5' },
