@@ -1,12 +1,23 @@
 import axios from 'axios';
+import { criarResolvedorApi, urlComApi, usaNgrok, falhaDeDisponibilidade, podeRepetirConsulta } from '../utils/resolvedorApi';
 
 export const CHAVE_TOKEN = 'cobyte-token';
 export const EVENTO_SESSAO_EXPIRADA = 'cobyte-sessao-expirada';
 
-// Na Vercel, aponta para o túnel HTTPS; localmente, usa a API na porta 8080.
-const baseEnv = import.meta.env.VITE_API_URL || 'http://localhost:8080';
-export const API_BASE_URL = baseEnv.trim().replace(/\/+$/, '');
-const usaNgrok = /\.(?:ngrok-free\.(?:dev|app)|ngrok\.app)$/i.test(new URL(API_BASE_URL).hostname);
+const resolvedor = criarResolvedorApi(import.meta.env.VITE_API_URL);
+export let API_BASE_URL = resolvedor.urls[0];
+export let URL_API = urlComApi(API_BASE_URL);
+
+function selecionarBase(base) {
+  API_BASE_URL = base;
+  URL_API = urlComApi(base);
+  api.defaults.baseURL = base;
+  return base;
+}
+
+export async function resolverUrlApi() {
+  return selecionarBase(await resolvedor.resolver());
+}
 
 export function obterToken() {
   return localStorage.getItem(CHAVE_TOKEN);
@@ -29,13 +40,17 @@ export const api = axios.create({
   timeout: 15000,
   headers: {
     'Content-Type': 'application/json',
-    ...(usaNgrok ? { 'ngrok-skip-browser-warning': '1' } : {}),
   },
 });
 
 // Interceptor de requisição: normaliza rotas /api e injeta Authorization: Bearer <token>
 api.interceptors.request.use(
-  config => {
+  async config => {
+    config.baseURL = await resolverUrlApi();
+    if (config.signal?.aborted) throw new axios.CanceledError();
+    config.headers = axios.AxiosHeaders.from(config.headers);
+    if (usaNgrok(config.baseURL)) config.headers.set('ngrok-skip-browser-warning', '1');
+    else config.headers.delete('ngrok-skip-browser-warning');
     const baseUrlHasApi = config.baseURL?.endsWith('/api') || config.baseURL?.endsWith('/api/');
     const urlStartsWithApi = config.url?.startsWith('/api/') || config.url === '/api';
 
@@ -68,7 +83,14 @@ api.interceptors.response.use(
     }
     return resposta;
   },
-  falha => {
+  async falha => {
+    if (falhaDeDisponibilidade(falha)) {
+      const novaBase = selecionarBase(await resolvedor.redescobrir(falha.config?.baseURL));
+      if (podeRepetirConsulta(falha.config, novaBase)) {
+        return api.request({ ...falha.config, baseURL: novaBase, cobyteConsultaRepetida: true });
+      }
+    }
+    if (axios.isCancel(falha)) return Promise.reject(falha);
     const resposta = falha.response;
 
     // Se receber 401 e a rota exigia autenticação, desloga e dispara evento de sessão expirada

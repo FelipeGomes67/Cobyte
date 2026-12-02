@@ -1,5 +1,6 @@
 import api, {
-  API_BASE_URL,
+  URL_API,
+  resolverUrlApi,
   CHAVE_TOKEN,
   EVENTO_SESSAO_EXPIRADA,
   obterToken,
@@ -7,7 +8,6 @@ import api, {
   removerToken,
 } from './api.js';
 
-export const URL_API = `${API_BASE_URL}/api`;
-export { CHAVE_TOKEN, EVENTO_SESSAO_EXPIRADA, obterToken, salvarToken, removerToken };
+export { URL_API, resolverUrlApi, CHAVE_TOKEN, EVENTO_SESSAO_EXPIRADA, obterToken, salvarToken, removerToken };
 
 export default api;
