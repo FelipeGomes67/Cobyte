@@ -12,6 +12,7 @@ Sistema de gestão de chamados de suporte para ambientes de laboratório. Reúne
 - Técnicos e administradores participantes podem marcar “Nota interna — somente suporte” antes de enviar. Essas mensagens são destacadas na conversa, não aparecem para clientes e não contam como primeira resposta do SLA. Após enviar, o campo volta ao modo de mensagem pública.
 - Participação de mais de um técnico no atendimento.
 - Fluxo controlado de status, cancelamento com justificativa e avaliação de 1 a 5 estrelas pelo solicitante.
+- Resolução exige descrição da solução e novos arquivos de comprovação, salvos com técnico e data. Reaberturas preservam as evidências e exigem uma nova comprovação para resolver novamente.
 - SLA pausado enquanto o chamado aguarda o solicitante. A resposta do cliente retoma o atendimento e a contagem do prazo.
 - Notificações no sino e em uma página própria, preferências, e-mails com contexto e Web Push opcional por dispositivo.
 - Alertas específicos para chamados críticos e para prazos de SLA com até uma hora restante.
@@ -28,7 +29,7 @@ Sistema de gestão de chamados de suporte para ambientes de laboratório. Reúne
 | --- | --- |
 | CLIENTE | Abrir e acompanhar seus chamados, consultar chamados da empresa e interagir nos atendimentos permitidos. |
 | SUPORTE | Atender chamados, participar como técnico, confirmar classificação, acompanhar métricas e vincular clientes pendentes. |
-| ADMIN | Gerenciar usuários, perfis, clientes pendentes, configurações e exclusões de chamados da própria empresa; consultar avaliações, desempenho dos suportes e auditoria. A interface administrativa tem navegação própria, sem participação no atendimento. |
+| ADMIN | Gerenciar usuários, perfis, clientes pendentes, configurações e exclusões da própria empresa; consultar avaliações, desempenho e auditoria, além do atendimento completo em somente leitura, incluindo notas internas e evidências de resolução. Não altera status, reabre, assume ou envia mensagens nos chamados. |
 
 O cliente não altera a própria empresa no perfil. O cadastro público cria contas CLIENTE; contas internas devem ser provisionadas ou gerenciadas por um ADMIN autorizado. Não há credenciais padrão documentadas para acesso.
 
