@@ -23,7 +23,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
     "cobyte.jwt.secret=chave-sintetica-exclusiva-testes-gestao",
     "spring.datasource.url=jdbc:h2:mem:gestao-test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
     "spring.datasource.driver-class-name=org.h2.Driver", "spring.datasource.username=sa", "spring.datasource.password=",
-    "spring.jpa.hibernate.ddl-auto=create-drop"
+    "spring.jpa.hibernate.ddl-auto=create-drop",
+    "spring.jpa.properties.hibernate.session_factory.statement_inspector=com.cobyte.api.support.CapturaSql"
 })
 @AutoConfigureMockMvc @Transactional
 class GestaoAtendimentoTest {
@@ -98,6 +99,30 @@ class GestaoAtendimentoTest {
                     .andExpect(status().isBadRequest());
         }
         http.perform(get("/api/admin/avaliacoes").param("nota", "6").header("Authorization", bearer(admin))).andExpect(status().isBadRequest());
+    }
+
+    @Test void avaliacoesSemFiltrosNaoGeramParametrosNulosSemTipoParaPostgres() throws Exception {
+        var e = empresa(); var admin = usuario(PerfilUsuario.ADMIN, e);
+        chamado(e, usuario(PerfilUsuario.SUPORTE, e), 5, "Solução validada");
+        com.cobyte.api.support.CapturaSql.limpar();
+        try {
+            http.perform(get("/api/admin/avaliacoes").param("page", "0").header("Authorization", bearer(admin)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("totalElements").value(1));
+            var consultas = com.cobyte.api.support.CapturaSql.consultas().stream()
+                    .filter(sql -> sql.toLowerCase(java.util.Locale.ROOT).contains("join avaliacao")).toList();
+            assertFalse(consultas.isEmpty(), "Deve executar a consulta real de avaliações");
+            assertTrue(consultas.stream().noneMatch(sql -> java.util.regex.Pattern.compile("\\?\\s+is\\s+null", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(sql).find()),
+                    "PostgreSQL não deve receber placeholders opcionais sem tipo em IS NULL");
+        } finally { com.cobyte.api.support.CapturaSql.limpar(); }
+    }
+
+    @Test void filtroPorParticipanteNaoExcluiAvaliacaoSemResponsavelPrincipal() throws Exception {
+        var e = empresa(); var admin = usuario(PerfilUsuario.ADMIN, e); var tecnico = usuario(PerfilUsuario.SUPORTE, e);
+        var c = chamado(e, tecnico, 4, "Atendimento em equipe");
+        c.setResponsavel(null); chamados.saveAndFlush(c);
+        http.perform(get("/api/admin/avaliacoes").param("tecnicoId", tecnico.getId().toString()).param("nota", "4")
+                .header("Authorization", bearer(admin)))
+                .andExpect(status().isOk()).andExpect(jsonPath("totalElements").value(1));
     }
 
     @Test void alteracoesDeUsuariosSlaEDiretrizesGravamAntesDepoisEAutorSemSegredos() throws Exception {
