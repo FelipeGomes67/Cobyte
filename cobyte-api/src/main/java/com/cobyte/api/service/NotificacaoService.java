@@ -110,6 +110,8 @@ public class NotificacaoService {
 
     public void emitir(Usuario destinatario, Long autorId, Chamado chamado, String tipo, String titulo, String texto, String autorNome, String observacao) {
         if (destinatario == null || destinatario.getId().equals(autorId)) return;
+        if ("CHAMADO_CRITICO".equals(tipo) && (!destinatario.isAprovado()
+                || destinatario.getPerfil() != com.cobyte.api.model.enums.PerfilUsuario.SUPORTE)) return;
         if (chamado != null && (destinatario.getEmpresa() == null || chamado.getEmpresa() == null
                 || !destinatario.getEmpresa().getId().equals(chamado.getEmpresa().getId()))) return;
         String chave = switch (tipo) {

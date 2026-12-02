@@ -70,6 +70,11 @@ public class AlertasChamadoService {
     }
 
     private void emitir(Chamado c, String tipo, String titulo, String mensagem) {
+        if ("CHAMADO_CRITICO".equals(tipo)) {
+            notificacoes.emitirParaSuportes(null, c, tipo, titulo, mensagem,
+                    "Monitoramento Cobyte", "Abra o chamado para conferir o contexto e o prazo atualizado.");
+            return;
+        }
         var destinatarios = new LinkedHashMap<Long, Usuario>();
         if (c.getSolicitante() != null) destinatarios.put(c.getSolicitante().getId(), c.getSolicitante());
         boolean temTecnico = false;
