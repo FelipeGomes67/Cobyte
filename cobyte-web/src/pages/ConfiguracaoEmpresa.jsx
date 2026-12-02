@@ -3,7 +3,8 @@ import { Building2, ClipboardList, Clock3, LoaderCircle, Save, Sparkles } from '
 import { useAutenticacao } from '../hooks/useAuth';
 import EstadoConteudo from '../components/common/EstadoConteudo';
 import { gerarTextoDiretrizesIa, LIMITES_CAMPOS_DIRETRIZES_IA } from '../utils/diretrizesIaTemplate';
-import { obterConfiguracaoEmpresa, gerarInstrucoesEmpresa, salvarInstrucoesEmpresa, salvarPoliticaSla, restaurarPoliticaSla } from '../services/empresaService';
+import { ASSISTENTE_VAZIO } from '../utils/dadosAssistenteEmpresa';
+import { obterConfiguracaoEmpresa, gerarInstrucoesEmpresa, salvarInstrucoesEmpresa, salvarDadosAssistente, salvarPoliticaSla, restaurarPoliticaSla } from '../services/empresaService';
 import '../css/Administracao.css';
 import '../css/ConfiguracaoEmpresa.css';
 
@@ -17,9 +18,9 @@ export default function ConfiguracaoEmpresa() {
   const [instrucoes, setInstrucoes] = useState('');
   const [salvas, setSalvas] = useState('');
   const [descricaoNegocio, setDescricaoNegocio] = useState('');
-  const [camposAssistente, setCamposAssistente] = useState({
-    ramo: '', ramoOutro: '', regimeOperacao: '', sistemasCriticos: '', sistemasInternos: '', informacoesAdicionais: '',
-  });
+  const [camposAssistente, setCamposAssistente] = useState(ASSISTENTE_VAZIO);
+  const [assistenteSalvo, setAssistenteSalvo] = useState(ASSISTENTE_VAZIO);
+  const assistenteAlterado = JSON.stringify(camposAssistente) !== JSON.stringify(assistenteSalvo);
   const [edicoes, setEdicoes] = useState({});
   const [ocupado, setOcupado] = useState('');
   const [aviso, setAviso] = useState('');
@@ -33,6 +34,7 @@ export default function ConfiguracaoEmpresa() {
       if (!controle.signal.aborted) {
         setEstado({ carregando: false, erro: '', politicas: dados.politicas });
         setInstrucoes(dados.instrucoes); setSalvas(dados.instrucoes); setEdicoes({});
+        setCamposAssistente(dados.assistente); setAssistenteSalvo(dados.assistente);
       }
     }).catch(falha => {
       if (!controle.signal.aborted) setEstado({ carregando: false, erro: falha.message, politicas: [] });
@@ -50,6 +52,17 @@ export default function ConfiguracaoEmpresa() {
   }
   function alterarCampoAssistente(campo, valor) {
     setCamposAssistente(anteriores => ({ ...anteriores, [campo]: valor }));
+  }
+
+  async function guardarAssistente() {
+    if (emCurso.current || !assistenteAlterado) return;
+    emCurso.current = true; setOcupado('assistente'); setErro(''); setAviso('');
+    try {
+      const salvos = await salvarDadosAssistente(camposAssistente);
+      setCamposAssistente(salvos); setAssistenteSalvo(salvos);
+      setAviso('Dados do assistente salvos para futuras edições. Para atualizar a triagem, gere um rascunho, revise e salve as diretrizes.');
+    } catch (falha) { setErro(falha.message || 'Não foi possível salvar os dados do assistente.'); }
+    finally { emCurso.current = false; setOcupado(''); }
   }
   function gerarComAssistente(evento) {
     evento.preventDefault();
@@ -143,7 +156,7 @@ export default function ConfiguracaoEmpresa() {
           <form className="empresa-assistente" onSubmit={gerarComAssistente} aria-labelledby="assistente-diretrizes-titulo">
             <div className="empresa-assistente-heading"><ClipboardList size={21} aria-hidden="true" /><div>
               <h3 id="assistente-diretrizes-titulo">Assistente de Preenchimento</h3>
-              <p>Monte um rascunho a partir da operação da sua empresa. Ramo e sistemas essenciais são obrigatórios.</p>
+              <p>Guarde os dados da operação para retomar e detalhar depois. Ramo e sistemas essenciais são obrigatórios para gerar diretrizes.</p>
             </div></div>
             <div className="empresa-assistente-grid">
               <div className="empresa-assistente-campo">
@@ -151,6 +164,7 @@ export default function ConfiguracaoEmpresa() {
                   <select id="assistente-ramo" required value={camposAssistente.ramo} disabled={!!ocupado}
                     onChange={e => alterarCampoAssistente('ramo', e.target.value)}>
                     <option value="">Selecione o ramo</option>
+                    {camposAssistente.ramo && !ramos.includes(camposAssistente.ramo) && <option value={camposAssistente.ramo}>{camposAssistente.ramo}</option>}
                     {ramos.map(ramo => <option key={ramo} value={ramo}>{ramo}</option>)}
                   </select>
                 </label>
@@ -164,6 +178,7 @@ export default function ConfiguracaoEmpresa() {
                 <select id="assistente-regime" value={camposAssistente.regimeOperacao} disabled={!!ocupado}
                   onChange={e => alterarCampoAssistente('regimeOperacao', e.target.value)}>
                   <option value="">Selecione o regime</option>
+                  {camposAssistente.regimeOperacao && !regimes.includes(camposAssistente.regimeOperacao) && <option value={camposAssistente.regimeOperacao}>{camposAssistente.regimeOperacao}</option>}
                   {regimes.map(regime => <option key={regime} value={regime}>{regime}</option>)}
                 </select>
               </label>
@@ -189,7 +204,10 @@ export default function ConfiguracaoEmpresa() {
               </label>
             </div>
             <div className="empresa-form-footer">
-              <small>O rascunho substituirá o texto abaixo. Nada será salvo automaticamente.</small>
+              <small>{assistenteAlterado ? 'Há dados do assistente ainda não salvos.' : 'Dados salvos podem ser editados e reutilizados.'} Gerar o rascunho não aplica as diretrizes automaticamente.</small>
+              <button type="button" className="primary-button admin-editar" disabled={!!ocupado || !assistenteAlterado} onClick={guardarAssistente}>
+                <Save size={17} aria-hidden="true" />{ocupado === 'assistente' ? 'Salvando dados...' : 'Salvar dados do assistente'}
+              </button>
               <button type="submit" className="secondary-button admin-editar" disabled={!!ocupado}>
                 <ClipboardList size={17} aria-hidden="true" />Gerar diretrizes a partir dos campos
               </button>

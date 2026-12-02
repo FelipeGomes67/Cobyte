@@ -1,5 +1,6 @@
 import api from './api';
 import { cnpjCompleto, normalizarCnpj } from '../utils/cnpj';
+import { validarDadosAssistente } from '../utils/dadosAssistenteEmpresa';
 
 export async function buscarEmpresaPorCnpj(cnpj, signal) {
   if (!cnpjCompleto(cnpj)) throw new Error('Informe o CNPJ completo, com 14 caracteres.');
@@ -23,16 +24,22 @@ function politicaValida(p) {
     && p.minutosPrimeiraResposta >= 1 && p.minutosResolucao <= 525600 && p.minutosPrimeiraResposta <= p.minutosResolucao;
 }
 export async function obterConfiguracaoEmpresa(signal) {
-  const [instrucoes, sla] = await Promise.all([
+  const [instrucoes, sla, assistente] = await Promise.all([
     api.get('/api/admin/empresa/instrucoes-ia', { signal }),
     api.get('/api/admin/empresa/politicas-sla', { signal }),
+    api.get('/api/admin/empresa/assistente', { signal }),
   ]);
   if (!instrucoes.data?.empresaId || !(instrucoes.data.instrucoesIa == null || typeof instrucoes.data.instrucoesIa === 'string')
       || !Array.isArray(sla.data) || !sla.data.every(politicaValida)
       || !['CRITICA', 'ALTA', 'MEDIA', 'BAIXA', 'MELHORIA'].every(p => sla.data.some(item => item.prioridade === p))) {
     throw new Error('Resposta inválida ao carregar a configuração da empresa.');
   }
-  return { instrucoes: instrucoes.data.instrucoesIa || '', politicas: sla.data };
+  return { instrucoes: instrucoes.data.instrucoesIa || '', politicas: sla.data, assistente: validarDadosAssistente(assistente.data) };
+}
+
+export async function salvarDadosAssistente(dados) {
+  const { data } = await api.put('/api/admin/empresa/assistente', validarDadosAssistente(dados));
+  return validarDadosAssistente(data);
 }
 export async function gerarInstrucoesEmpresa(descricaoNegocio, signal) {
   const descricao = String(descricaoNegocio || '').trim();
