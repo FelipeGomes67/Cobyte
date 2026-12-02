@@ -23,6 +23,7 @@ class AssumirChamadoServiceTest {
     @Mock AcessoChamadoService acesso;
     @Mock SlaChamadoService sla;
     @Mock NotificacaoService notificacoes;
+    @Mock AuditoriaService auditoria;
     @InjectMocks ChamadoService service;
     Chamado chamado;
     Usuario primeiro;
