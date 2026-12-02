@@ -94,12 +94,12 @@ class AssumirChamadoServiceTest {
 
     @Test void segundoTecnicoPodeAlterarStatus() {
         chamado.adicionarTecnico(segundo);
-        service.alterarStatus(10L, 2L, new AlterarStatusRequest(StatusChamado.RESOLVIDO, null));
-        assertEquals(StatusChamado.RESOLVIDO, chamado.getStatus());
+        service.alterarStatus(10L, 2L, new AlterarStatusRequest(StatusChamado.AGUARDANDO_CLIENTE, null));
+        assertEquals(StatusChamado.AGUARDANDO_CLIENTE, chamado.getStatus());
     }
 
     @Test void tecnicoForaDaEquipeNaoPodeAlterarStatus() {
         assertEquals(403, assertThrows(ResponseStatusException.class,
-                () -> service.alterarStatus(10L, 2L, new AlterarStatusRequest(StatusChamado.RESOLVIDO, null))).getStatusCode().value());
+                () -> service.alterarStatus(10L, 2L, new AlterarStatusRequest(StatusChamado.AGUARDANDO_CLIENTE, null))).getStatusCode().value());
     }
 }

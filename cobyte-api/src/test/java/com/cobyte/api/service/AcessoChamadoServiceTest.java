@@ -46,11 +46,10 @@ class AcessoChamadoServiceTest {
         assertDoesNotThrow(() -> acesso.exigirEdicao(chamado, suporte));
     }
 
-    @Test void adminNaoAcessaAtendimentoMesmoSeAindaConstarComoTecnicoLegado() {
+    @Test void adminLeAtendimentoMasNaoEditaMesmoSeConstarComoTecnicoLegado() {
         var admin = Usuario.builder().id(30L).perfil(PerfilUsuario.ADMIN).empresa(empresa).build();
         chamado.adicionarTecnico(admin);
-        assertEquals(403, assertThrows(ResponseStatusException.class,
-                () -> acesso.exigirLeitura(chamado, admin)).getStatusCode().value());
+        assertDoesNotThrow(() -> acesso.exigirLeitura(chamado, admin));
         assertEquals(403, assertThrows(ResponseStatusException.class,
                 () -> acesso.exigirEdicao(chamado, admin)).getStatusCode().value());
     }

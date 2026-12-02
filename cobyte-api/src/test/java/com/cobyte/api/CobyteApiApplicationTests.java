@@ -481,7 +481,7 @@ class CobyteApiApplicationTests {
     }
 
     @Test
-    void adminGerenciaListaEExclusaoSemAcessarAtendimento() throws Exception {
+    void adminConsultaAtendimentoSemPermissoesOperacionais() throws Exception {
         var a = empresa("00000000000501");
         var b = empresa("00000000000502");
         var admin = usuario("admin-gestao", PerfilUsuario.ADMIN, a);
@@ -496,10 +496,11 @@ class CobyteApiApplicationTests {
         String token = bearer(admin);
         http.perform(get("/api/chamados").header("Authorization", token))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.content.length()").value(1));
-        for (String detalhe : new String[]{rota, rota + "/mensagens", rota + "/anexos",
-                rota + "/classificacao-ia", "/api/chamados/historico/" + c.getIdPublico()}) {
-            http.perform(get(detalhe).header("Authorization", token)).andExpect(status().isForbidden());
+        for (String detalhe : new String[]{rota, rota + "/mensagens", rota + "/anexos", rota + "/resolucoes"}) {
+            http.perform(get(detalhe).header("Authorization", token)).andExpect(status().isOk());
         }
+        http.perform(get(rota + "/classificacao-ia").header("Authorization", token)).andExpect(status().isNotFound());
+        http.perform(get("/api/chamados/historico/"+c.getIdPublico()).header("Authorization", token)).andExpect(status().isConflict());
         for (var metodo : new org.springframework.http.HttpMethod[]{org.springframework.http.HttpMethod.PATCH,
                 org.springframework.http.HttpMethod.PUT}) {
             http.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request(metodo, rota + "/assumir")
