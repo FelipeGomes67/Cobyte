@@ -461,7 +461,7 @@
   color: #0f172a;
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
+  text-overflow: clip;
 }
 
 .sidebar-user-label small {

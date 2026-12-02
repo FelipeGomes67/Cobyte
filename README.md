@@ -19,6 +19,8 @@ Sistema de gestão de chamados de suporte para ambientes de laboratório. Reúne
 - Perfil com edição de dados, foto com recorte e zoom, layout responsivo e alteração de senha. O salvamento da foto aguarda sua preparação e confirma o perfil e a leitura da imagem na API antes de mostrar sucesso.
 - Recuperação de senha por e-mail em três etapas: solicitar o código, validá-lo na tela “Confira seu e-mail” e cadastrar a nova senha na próxima tela. O código de 6 dígitos expira em 10 minutos e fica bloqueado após 5 erros. A validação gera uma autorização temporária de uso único; a troca da senha revoga as sessões anteriores.
 - Administração de usuários, perfis, vínculos de empresa e exclusão definitiva de chamados e registros associados.
+- O assistente de preenchimento permite salvar ramo, regime de funcionamento, sistemas essenciais, sistemas internos e particularidades por empresa. O ADMIN pode salvar um preenchimento parcial e retomá-lo depois, inclusive o ramo personalizado “Outro”. Use **Salvar dados do assistente** para guardar os campos; para alterar a triagem, gere o rascunho, revise e clique em **Salvar diretrizes**. As diretrizes anteriores permanecem em uso até essa confirmação.
+- Skeletons responsivos indicam o carregamento de listagens, indicadores, detalhes, relatórios e configurações, com suporte a leitores de tela e preferência por movimento reduzido.
 
 ### Perfis de acesso
 
@@ -26,7 +28,7 @@ Sistema de gestão de chamados de suporte para ambientes de laboratório. Reúne
 | --- | --- |
 | CLIENTE | Abrir e acompanhar seus chamados, consultar chamados da empresa e interagir nos atendimentos permitidos. |
 | SUPORTE | Atender chamados, participar como técnico, confirmar classificação, acompanhar métricas e vincular clientes pendentes. |
-| ADMIN | Gerenciar usuários, perfis, empresas, clientes pendentes, abrir detalhes e excluir chamados. A interface administrativa tem navegação própria. |
+| ADMIN | Gerenciar usuários, perfis, clientes pendentes, configurações e exclusões de chamados da própria empresa; consultar avaliações, desempenho dos suportes e auditoria. A interface administrativa tem navegação própria, sem participação no atendimento. |
 
 O cliente não altera a própria empresa no perfil. O cadastro público cria contas CLIENTE; contas internas devem ser provisionadas ou gerenciadas por um ADMIN autorizado. Não há credenciais padrão documentadas para acesso.
 
@@ -83,22 +85,16 @@ O Maven Wrapper está no projeto; não é necessário instalar o Maven separadam
 
 ### 1. Preparar o Ollama
 
-Com o Ollama em execução, instale o modelo que será configurado na API:
-
-```powershell
-ollama pull llama3.2
-ollama list
-```
-
-Para usar Qwen 2.5 7B, instale-o e ajuste `OLLAMA_MODEL` na configuração da API:
+Com o Ollama em execução, instale o modelo padrão da API, Qwen 2.5 7B:
 
 ```powershell
 ollama pull qwen2.5:7b
+ollama list
 ```
 
-O padrão do código continua sendo `llama3.2`. Instalar outro modelo não o seleciona automaticamente; o nome configurado deve coincidir com um modelo instalado na máquina que executa o Ollama.
+O padrão do código é `qwen2.5:7b`. A variável `OLLAMA_MODEL` permite substituí-lo; se estiver definida no `.env` ou no IntelliJ IDEA, use `qwen2.5:7b` para manter esse modelo. O nome configurado deve coincidir com um modelo instalado na máquina que executa o Ollama.
 
-A triagem possui timeout e fallback por regras. Uma resposta preenchida pela IA ainda pode estar incorreta; o suporte deve conferir a classificação e os avisos de revisão.
+A triagem permite até 60 segundos no total, com limite de leitura HTTP de 55 segundos. Esses prazos podem ser ajustados por `IA_TIMEOUT_MS` e `IA_HTTP_READ_TIMEOUT_MS`, mantendo o HTTP abaixo do prazo total. O envio pelo front-end aguarda até 90 segundos para incluir upload e persistência. O modelo permanece carregado por 15 minutos após a chamada, reduzindo recargas entre atendimentos e mantendo a memória ocupada nesse período. O fallback por regras continua ativo. Uma resposta preenchida pela IA ainda pode estar incorreta; o suporte deve conferir a classificação e os avisos de revisão.
 
 ### 2. Preparar e iniciar a transcrição
 
@@ -150,7 +146,7 @@ DB_PASSWORD: SUA_SENHA_DO_BANCO
 JWT_SECRET: SUBSTITUA_POR_UMA_CHAVE_ALEATORIA_DE_NO_MINIMO_32_BYTES
 
 OLLAMA_BASE_URL: http://localhost:11434
-OLLAMA_MODEL: llama3.2
+OLLAMA_MODEL: qwen2.5:7b
 STT_SERVICE_URL: http://localhost:8000
 STT_INTERNAL_API_KEY: SUBSTITUA_POR_UMA_CHAVE_ALEATORIA_DE_NO_MINIMO_32_BYTES
 CORS_ALLOWED_ORIGINS: http://localhost:5173
@@ -163,12 +159,6 @@ WEB_PUSH_SUBJECT:
 ```
 
 Substitua os exemplos pelas configurações da sua máquina. No Neon, utilize a URL JDBC do seu banco e o SSL exigido pela conexão, por exemplo `jdbc:postgresql://SEU_HOST/SEU_BANCO?sslmode=require`.
-
-Para selecionar o Qwen, use:
-
-```dotenv
-OLLAMA_MODEL: qwen2.5:7b
-```
 
 A chave JWT precisa ter pelo menos 32 bytes. O `.env` é privado e ignorado pelo Git; não coloque credenciais reais em arquivos versionados.
 

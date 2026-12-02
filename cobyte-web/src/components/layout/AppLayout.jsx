@@ -8,18 +8,23 @@ import Sidebar from './Sidebar';
 import ProfileMenu from './ProfileMenu';
 import NotificationDropdown from './NotificationDropdown';
 import ConfirmDialog from '../common/ConfirmDialog';
+import ProvedorToast from '../common/ProvedorToast';
 import AvisoEmpresaPendente from '../common/AvisoEmpresaPendente';
 import { empresaPendente } from '../../utils/acessoUsuario';
 import { useAutenticacao } from '../../hooks/useAuth';
 
 const pageNames = {
   '/admin/usuarios': 'Gerenciar usuários',
+  '/admin/qualidade': 'Qualidade do atendimento',
+  '/admin/auditoria': 'Auditoria da empresa',
   '/admin/chamados': 'Gerenciar chamados',
-  '/admin/empresas': 'Gerenciar empresas',
+  '/admin/empresas': 'Configurações da empresa',
+  '/admin/empresa': 'Configurações da empresa',
+  '/super-admin/empresas': 'Empresas contratantes',
   '/dashboard': 'Dashboard',
-  '/chamados': 'Todos Chamados',
+  '/chamados': 'Chamados',
   '/meus-chamados': 'Meus Chamados',
-  '/chamados-empresa': 'Chamados da empresa',
+  '/chamados-empresa': 'Todos os chamados',
   '/historico': 'Histórico de Chamados',
   '/relatorios': 'Relatórios',
   '/configuracoes': 'Configurações',
@@ -101,6 +106,7 @@ export default function AppLayout() {
   const ehDashboard = location.pathname === '/dashboard' || location.pathname.startsWith('/dashboard/');
 
   return (
+    <ProvedorToast>
     <div className={`app-shell ${isReportsPage ? 'app-shell--reports' : ''} ${ehDashboard ? 'app-shell--dashboard' : ''}`}>
       <a className="skip-link" href="#conteudo-principal">Pular para o conteúdo</a>
       <Sidebar sidebarRef={menuRef} mobile={telaPequena} inert={logoutOpen} open={menuOpen} onNavigate={() => setMenuOpen(false)} user={user} onRequestLogout={() => { setMenuOpen(false); setLogoutOpen(true); }} />
@@ -114,7 +120,7 @@ export default function AppLayout() {
           <div className="breadcrumb"><span>Central de Suporte</span><strong>{title}</strong></div>
 
           <div className="top-actions">
-            {user?.perfil !== 'ADMIN' && <div className="notification-center" ref={notificationRef}>
+            {!['ADMIN', 'SUPER_ADMIN'].includes(user?.perfil) && <div className="notification-center" ref={notificationRef}>
               <button
                 type="button"
                 className="topbar-bell-button"
@@ -143,5 +149,6 @@ export default function AppLayout() {
       </main>
       <ConfirmDialog open={logoutOpen} title="Sair da conta?" message="Sua sessão será encerrada neste dispositivo." confirmLabel="Sair da conta" onCancel={() => setLogoutOpen(false)} onConfirm={leaveAccount} />
     </div>
+    </ProvedorToast>
   );
 }

@@ -63,19 +63,25 @@ public class AlertasChamadoService {
         c.setAlertaSlaPrazoNotificado(prazo);
     }
 
+    private boolean tecnicoDaEmpresa(Chamado c, Usuario u) {
+        return u != null && u.isAprovado() && u.getEmpresa() != null
+                && c.getEmpresa().getId().equals(u.getEmpresa().getId())
+                && (u.getPerfil() == PerfilUsuario.SUPORTE || u.getPerfil() == PerfilUsuario.ADMIN);
+    }
+
     private void emitir(Chamado c, String tipo, String titulo, String mensagem) {
         var destinatarios = new LinkedHashMap<Long, Usuario>();
         if (c.getSolicitante() != null) destinatarios.put(c.getSolicitante().getId(), c.getSolicitante());
         boolean temTecnico = false;
-        if (c.getResponsavel() != null && c.getResponsavel().getPerfil() == PerfilUsuario.SUPORTE) {
+        if (tecnicoDaEmpresa(c, c.getResponsavel())) {
             destinatarios.put(c.getResponsavel().getId(), c.getResponsavel()); temTecnico = true;
         }
         for (var tecnico : c.getTecnicos()) {
-            if (tecnico.getPerfil() == PerfilUsuario.SUPORTE) {
+            if (tecnicoDaEmpresa(c, tecnico)) {
                 destinatarios.put(tecnico.getId(), tecnico); temTecnico = true;
             }
         }
-        if (!temTecnico) usuarios.findByPerfil(PerfilUsuario.SUPORTE)
+        if (!temTecnico) usuarios.findByPerfilAndEmpresaIdAndAprovadoTrue(PerfilUsuario.SUPORTE, c.getEmpresa().getId())
                 .forEach(u -> destinatarios.put(u.getId(), u));
         destinatarios.values().forEach(u -> notificacoes.emitir(u, null, c, tipo, titulo, mensagem,
                 "Monitoramento Cobyte", "Abra o chamado para conferir o contexto e o prazo atualizado."));

@@ -85,7 +85,7 @@ public class EmailService {
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void enviar(EmailNotificacao evento) {
-        if (evento.chamadoId() != null && chamados.buscarIdInterno(evento.chamadoId()).isEmpty()) return;
+        if (evento.chamadoId() != null && !chamados.destinatarioEmailPermitido(evento.chamadoId(), evento.destinatario())) return;
         if (evento.destinatario() == null || evento.destinatario().isBlank()) {
             return;
         }
@@ -106,6 +106,10 @@ public class EmailService {
             helper.setTo(evento.destinatario());
             helper.setSubject(assuntoFormatado);
 
+            String urlDestino = frontendUrl.replaceAll("/+$", "")
+                    + (evento.chamadoId() != null ? "/chamados/" + evento.chamadoId() : "/login");
+            String rotuloLink = evento.chamadoId() != null ? "Ver chamado" : "Acessar Cobyte";
+
             String htmlCorpo = "<!doctype html><html lang='pt-BR'><body style='margin:0;padding:24px;background:#f8fafc;font-family:Arial,Helvetica,sans-serif;color:#1e293b;line-height:1.6'>"
                     + "<div style='max-width:620px;margin:0 auto;background:#ffffff;padding:28px;border:1px solid #e2e8f0;border-radius:8px'>"
                     + "<div style='border-bottom:2px solid #1d4ed8;padding-bottom:12px;margin-bottom:20px'>"
@@ -114,6 +118,10 @@ public class EmailService {
                     + "<pre style='font-family:Arial,Helvetica,sans-serif;font-size:14px;white-space:pre-wrap;margin:0;color:#1e293b;line-height:1.6'>"
                     + escapar(corpoTexto)
                     + "</pre>"
+                    + "<p style='margin:24px 0 0'><a href='" + escapar(urlDestino)
+                    + "' style='display:inline-block;background:#1d4ed8;color:#ffffff;text-decoration:none;"
+                    + "font-size:14px;font-weight:bold;padding:12px 20px;border-radius:6px'>"
+                    + rotuloLink + "</a></p>"
                     + "</div>"
                     + "</body></html>";
 

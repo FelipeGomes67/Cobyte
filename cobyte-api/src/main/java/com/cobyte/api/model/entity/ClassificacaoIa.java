@@ -49,6 +49,13 @@ public class ClassificacaoIa {
 
     private Integer slaMetaMinutos;
 
+    @Column(name = "versao_prompt", length = 40)
+    private String versaoPrompt;
+    @Column(name = "versao_contexto_empresa", length = 64)
+    private String versaoContextoEmpresa;
+    @Column(name = "resumo_contexto_empresa", columnDefinition = "TEXT")
+    private String resumoContextoEmpresa;
+
     // Decisão final do analista (permite medir a taxa de acerto da IA)
     @Enumerated(EnumType.STRING)
     @Column(length = 30)

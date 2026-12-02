@@ -1,3 +1,4 @@
+import SkeletonLoading from '../components/common/SkeletonLoading';
 import { obterMeusChamados } from "../services/ticketService";
 import { Link } from "react-router-dom";
 import EditorFoto from "../components/layout/EditorFoto";
@@ -323,7 +324,7 @@ export default function ProfilePage() {
           </form>
         </div>
       </section>
-      {user?.perfil !== "ADMIN" && (
+      {!["ADMIN", "SUPER_ADMIN"].includes(user?.perfil) && (
         <section className="panel profile-avaliacoes profile-avaliacoes-compacto">
           <div>
             <h2>
@@ -380,13 +381,13 @@ export default function ProfilePage() {
           )}
         </section>
       )}
-      {user?.perfil !== "ADMIN" && suporte && mostrarAvaliacoes && (
+      {!["ADMIN", "SUPER_ADMIN"].includes(user?.perfil) && suporte && mostrarAvaliacoes && (
         <section
           className="panel perfil-lista-avaliacoes"
           aria-label="Avaliações recebidas"
         >
           {carregandoLista ? (
-            <p role="status">Carregando avaliações...</p>
+            <SkeletonLoading variante="compacto" mensagem="Carregando avaliações..." />
           ) : erroLista ? (
             <p role="alert">{erroLista}</p>
           ) : listaAvaliacoes.length === 0 ? (

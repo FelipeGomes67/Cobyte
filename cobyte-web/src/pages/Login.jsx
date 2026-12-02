@@ -1,4 +1,7 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { buscarEmpresaPorCnpj } from "../services/empresaService";
+import { cnpjCompleto, normalizarCnpj } from "../utils/cnpj";
+import { destinoAposLogin } from "../utils/rotasAdmin";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   LoaderCircle,
@@ -17,6 +20,12 @@ export default function LoginPage({ modo = "login" }) {
   const localizacao = useLocation();
   const { autenticar, cadastrar, carregando, erroSessao } = useAutenticacao();
 
+  const [cnpj, setCnpj] = useState("");
+  const [empresa, setEmpresa] = useState(null);
+  const [consultando, setConsultando] = useState(false);
+  const [erroEmpresa, setErroEmpresa] = useState("");
+  const consulta = useRef(null);
+  useEffect(() => () => consulta.current?.abort(), []);
   const [erroLogin, definirErroLogin] = useState("");
   const [erroCadastro, definirErroCadastro] = useState("");
   const [mostrarSenha, definirMostrarSenha] = useState(false);
@@ -30,15 +39,11 @@ export default function LoginPage({ modo = "login" }) {
     const formulario = new FormData(evento.currentTarget);
 
     try {
-      await autenticar(formulario.get("email"), formulario.get("senha"));
+      const usuario = await autenticar(formulario.get("email"), formulario.get("senha"));
       const destino = localizacao.state?.from;
 
       navegar(
-        typeof destino === "string" &&
-          destino.startsWith("/") &&
-          !destino.startsWith("//")
-          ? destino
-          : "/dashboard",
+        destinoAposLogin(usuario.perfil, destino),
         { replace: true },
       );
     } catch (erro) {
@@ -54,20 +59,39 @@ export default function LoginPage({ modo = "login" }) {
 
     const formulario = new FormData(evento.currentTarget);
 
+    if (!empresa || normalizarCnpj(empresa.cnpj) !== normalizarCnpj(cnpj)) {
+      definirErroCadastro("Consulte o CNPJ e confirme a empresa antes de cadastrar.");
+      return;
+    }
     try {
       await cadastrar({
         nome: formulario.get("nome"),
         email: formulario.get("email"),
         senha: formulario.get("senha"),
-        empresaInformada: formulario.get("empresaInformada"),
+        empresaInformada: empresa.nome,
+        cnpj: normalizarCnpj(cnpj),
       });
 
-      navegar("/dashboard", { replace: true });
+      navegar("/login", { replace: true, state: { mensagemCadastro:
+        "Cadastro recebido. Aguarde a aprovação da equipe da sua empresa antes de fazer login." } });
     } catch (erro) {
       definirErroCadastro(
         erro.message || "Não foi possível concluir o cadastro.",
       );
     }
+  }
+
+  async function consultarEmpresa() {
+    consulta.current?.abort();
+    const controle = new AbortController();
+    consulta.current = controle;
+    setConsultando(true); setErroEmpresa(""); setEmpresa(null); definirErroCadastro("");
+    try {
+      const oficial = await buscarEmpresaPorCnpj(cnpj, controle.signal);
+      if (!controle.signal.aborted) setEmpresa(oficial);
+    } catch (erro) {
+      if (!controle.signal.aborted) setErroEmpresa(erro.message);
+    } finally { if (!controle.signal.aborted) setConsultando(false); }
   }
 
   return (
@@ -80,7 +104,7 @@ export default function LoginPage({ modo = "login" }) {
               <h2>{ehCadastro ? "Crie sua conta" : "Acesse sua plataforma"}</h2>
               <p>
                 {ehCadastro
-                  ? "Informe sua empresa. O suporte fará a vinculação para liberar seus chamados."
+                  ? "Consulte o CNPJ da sua empresa e solicite seu acesso. A equipe precisa aprovar o cadastro."
                   : "Entre com suas credenciais para continuar."}
               </p>
             </div>
@@ -88,19 +112,17 @@ export default function LoginPage({ modo = "login" }) {
             <div className="campos-autenticacao">
               {ehCadastro && (
                 <div className="campo-autenticacao">
-                  <label htmlFor="empresaInformada">Empresa</label>
-                  <div className="envoltorio-campo">
-                    <User size={18} className="icone-campo" />
-                    <input
-                      id="empresaInformada"
-                      name="empresaInformada"
-                      type="text"
-                      required
-                      maxLength={255}
-                      autoComplete="organization"
-                      placeholder="Nome da empresa onde trabalha"
-                    />
+                  <label htmlFor="cnpj-cadastro">CNPJ da empresa</label>
+                  <div className="cadastro-cnpj-consulta">
+                    <input id="cnpj-cadastro" name="cnpj" required maxLength={18} value={cnpj}
+                      disabled={carregando} placeholder="00.000.000/0000-00"
+                      onChange={e => { consulta.current?.abort(); setCnpj(e.target.value); setEmpresa(null); setErroEmpresa(""); setConsultando(false); }} />
+                    <button className="secondary-button" type="button" disabled={consultando || carregando || !cnpjCompleto(cnpj)} onClick={consultarEmpresa}>
+                      {consultando ? "Consultando..." : "Consultar"}
+                    </button>
                   </div>
+                  {erroEmpresa && <p className="mensagem-autenticacao mensagem-erro" role="alert">{erroEmpresa}</p>}
+                  {empresa && <p className="cadastro-empresa-encontrada" role="status"><strong>{empresa.nome}</strong><span>Empresa encontrada · {empresa.cnpj}</span></p>}
                 </div>
               )}
               {ehCadastro && (
@@ -179,6 +201,7 @@ export default function LoginPage({ modo = "login" }) {
               </div>
             </div>
 
+            {!ehCadastro && localizacao.state?.mensagemCadastro && <p className="mensagem-autenticacao cadastro-sucesso" role="status">{localizacao.state.mensagemCadastro}</p>}
             {erroSessao && (
               <p className="mensagem-autenticacao mensagem-erro" role="alert">
                 {erroSessao}
@@ -198,7 +221,7 @@ export default function LoginPage({ modo = "login" }) {
             <button
               className="botao-principal"
               type="submit"
-              disabled={carregando}
+              disabled={carregando || (ehCadastro && (!empresa || consultando))}
             >
               {carregando ? (
                 <>

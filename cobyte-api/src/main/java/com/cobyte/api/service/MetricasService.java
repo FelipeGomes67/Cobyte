@@ -21,10 +21,15 @@ import java.util.*;
 public class MetricasService {
 
     private final MetricasRepository metricasRepository;
+    private final EscopoEmpresaService escopo;
     private final ChamadoRepository chamadoRepository;
     private final ClassificacaoIaRepository classificacaoIaRepository;
 
-    public MetricasDashboardResponse obterDashboard(LocalDate dataInicio, LocalDate dataFim, Long empresaId) {
+    public MetricasDashboardResponse obterDashboard(LocalDate dataInicio, LocalDate dataFim, Long empresaId, Long usuarioId) {
+        Long propria = escopo.empresaId(usuarioId);
+        if (empresaId != null && !propria.equals(empresaId))
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN, "Acesso negado a outra empresa");
+        empresaId = propria;
         LocalDateTime agora = LocalDateTime.now();
 
         // Tratamento e ajuste de intervalo de datas

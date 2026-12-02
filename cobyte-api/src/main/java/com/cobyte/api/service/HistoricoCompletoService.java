@@ -27,6 +27,7 @@ public class HistoricoCompletoService {
         acesso.exigirEmpresaVinculada(usuario);
         org.springframework.data.jpa.domain.Specification<com.cobyte.api.model.entity.Chamado> spec=(root,q,cb)->{
             var p=new java.util.ArrayList<jakarta.persistence.criteria.Predicate>();
+            p.add(cb.equal(root.get("empresa").get("id"), usuario.getEmpresa().getId()));
             p.add(root.get("status").in(StatusChamado.RESOLVIDO,StatusChamado.FECHADO,StatusChamado.CANCELADO));
             if (!suporte) {
                 p.add(cb.equal(root.get("solicitante").get("id"), usuarioId));

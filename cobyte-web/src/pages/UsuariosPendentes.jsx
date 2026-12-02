@@ -1,162 +1,57 @@
-import EstadoConteudo from "../components/common/EstadoConteudo";
-import { useEffect, useState } from "react";
-import { listarEmpresas } from "../services/perfilService";
-import {
-  listarUsuariosPendentes,
-  aprovarUsuario,
-} from "../services/usuarioService";
-import "../css/UsuariosPendentes.css";
+import { useEffect, useRef, useState } from 'react';
+import { UserCheck, Users } from 'lucide-react';
+import EstadoConteudo from '../components/common/EstadoConteudo';
+import { listarUsuariosPendentes, aprovarUsuario } from '../services/usuarioService';
+import '../css/Administracao.css';
+import '../css/UsuariosPendentes.css';
 
 export default function UsuariosPendentes() {
   const [tentativa, setTentativa] = useState(0);
-  const [usuarios, setUsuarios] = useState([]);
-  const [empresas, setEmpresas] = useState([]);
-  const [selecoes, setSelecoes] = useState({});
-  const [carregando, setCarregando] = useState(true);
-  const [salvando, setSalvando] = useState({});
-  const [erro, setErro] = useState("");
-  const [mensagem, setMensagem] = useState("");
-
+  const [estado, setEstado] = useState({ carregando: true, usuarios: [], erro: '' });
+  const [salvando, setSalvando] = useState(null);
+  const [erro, setErro] = useState('');
+  const [mensagem, setMensagem] = useState('');
+  const emCurso = useRef(false);
   useEffect(() => {
     let ativo = true;
-    Promise.all([listarUsuariosPendentes(), listarEmpresas()])
-      .then(([pendentes, oficiais]) => {
-        if (ativo) {
-          setUsuarios(pendentes);
-          setEmpresas(oficiais);
-        }
-      })
-      .catch((falha) => {
-        if (ativo) setErro(falha.message);
-      })
-      .finally(() => {
-        if (ativo) setCarregando(false);
-      });
-    return () => {
-      ativo = false;
-    };
+    listarUsuariosPendentes().then(usuarios => {
+      if (ativo) setEstado({ carregando: false, usuarios, erro: '' });
+    }).catch(falha => {
+      if (ativo) setEstado({ carregando: false, usuarios: [], erro: falha.message });
+    });
+    return () => { ativo = false; };
   }, [tentativa]);
-
   async function aprovar(usuario) {
-    setErro("");
-    setMensagem("");
-    setSalvando((atual) => ({ ...atual, [usuario.id]: true }));
+    if (emCurso.current) return;
+    emCurso.current = true; setSalvando(usuario.id); setErro(''); setMensagem('');
     try {
-      await aprovarUsuario(usuario.id, Number(selecoes[usuario.id]));
-      setUsuarios((atual) => atual.filter((item) => item.id !== usuario.id));
-      setMensagem(`${usuario.nome} foi aprovado e vinculado à empresa.`);
-    } catch (falha) {
-      setErro(falha.message);
-    } finally {
-      setSalvando((atual) => ({ ...atual, [usuario.id]: false }));
-    }
+      await aprovarUsuario(usuario.id);
+      setEstado(prev => ({ ...prev, usuarios: prev.usuarios.filter(item => item.id !== usuario.id) }));
+      setMensagem('Acesso de ' + usuario.nome + ' aprovado para ' + usuario.empresaNome + '.');
+    } catch (falha) { setErro(falha.message); }
+    finally { emCurso.current = false; setSalvando(null); }
   }
-
-  return (
-    <div className="pending-users-page">
-      <div className="page-heading">
-        <div>
-          <h1>Usuários pendentes</h1>
-          <p>
-            Confira a empresa informada e selecione o cadastro oficial para
-            liberar o cliente.
-          </p>
-        </div>
+  return <div className="pending-users-page admin-page">
+    <div className="page-heading"><div><h1>Usuários pendentes</h1><p>Revise os cadastros da sua empresa e libere o acesso da equipe.</p></div></div>
+    {mensagem && <div className="admin-aviso" role="status">{mensagem}</div>}
+    {erro && <div className="admin-aviso admin-erro" role="alert">{erro}</div>}
+    <section className="panel pending-users-panel" aria-labelledby="pending-users-title" aria-busy={estado.carregando}>
+      <div className="pending-users-heading">
+        <div className="pending-users-heading-title"><Users size={20} aria-hidden="true" /><h2 id="pending-users-title">Solicitações de acesso</h2></div>
+        {!estado.carregando && !estado.erro && <span className="pending-users-count">{estado.usuarios.length} {estado.usuarios.length === 1 ? 'pendente' : 'pendentes'}</span>}
       </div>
-      {erro && (
-        <EstadoConteudo
-          tipo="erro"
-          mensagem={erro}
-          onTentar={() => {
-            setErro("");
-            setCarregando(true);
-            setTentativa((v) => v + 1);
-          }}
-        />
-      )}
-      {mensagem && <p role="status">{mensagem}</p>}
-      {carregando ? (
-        <EstadoConteudo
-          tipo="carregando"
-          mensagem="Carregando usuários e empresas..."
-        />
-      ) : (
-        !erro && (
-          <section className="panel">
-            {usuarios.length === 0 ? (
-              <p className="empty-state">
-                Nenhum usuário aguardando vinculação.
-              </p>
-            ) : (
-              <div
-                className="pending-users-table"
-                role="region"
-                tabIndex={0}
-                aria-label="Usuários pendentes; role horizontalmente para ver todas as colunas"
-              >
-                <table>
-                  <thead>
-                    <tr>
-                      <th scope="col">Nome</th>
-                      <th scope="col">E-mail</th>
-                      <th scope="col">Empresa informada pelo cliente</th>
-                      <th scope="col">Empresa oficial</th>
-                      <th scope="col">Ação</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {usuarios.map((usuario) => (
-                      <tr key={usuario.id}>
-                        <td>{usuario.nome}</td>
-                        <td>{usuario.email}</td>
-                        <td>{usuario.empresaInformada || "Não informada"}</td>
-                        <td>
-                          <select
-                            aria-label={`Empresa para ${usuario.nome}`}
-                            value={selecoes[usuario.id] || ""}
-                            disabled={salvando[usuario.id]}
-                            onChange={(evento) =>
-                              setSelecoes((atual) => ({
-                                ...atual,
-                                [usuario.id]: evento.target.value,
-                              }))
-                            }
-                          >
-                            <option value="">Selecione uma empresa</option>
-                            {empresas.map((empresa) => (
-                              <option key={empresa.id} value={empresa.id}>
-                                {empresa.nome}
-                              </option>
-                            ))}
-                          </select>
-                        </td>
-                        <td>
-                          <button
-                            className="primary-button"
-                            disabled={
-                              !selecoes[usuario.id] || salvando[usuario.id]
-                            }
-                            onClick={() => aprovar(usuario)}
-                          >
-                            {salvando[usuario.id]
-                              ? "Vinculando..."
-                              : "Aprovar e Vincular"}
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            {empresas.length === 0 && (
-              <p className="empty-state">
-                Cadastre uma empresa oficial para aprovar os clientes.
-              </p>
-            )}
-          </section>
-        )
-      )}
-    </div>
-  );
+      {estado.carregando ? <EstadoConteudo tipo="carregando" mensagem="Carregando usuários pendentes..." />
+        : estado.erro ? <EstadoConteudo tipo="erro" mensagem={estado.erro} onTentar={() => { setEstado(prev => ({ ...prev, carregando: true })); setTentativa(v => v + 1); }} />
+        : !estado.usuarios.length ? <div className="pending-users-empty" role="status">
+          <span className="pending-users-empty-icon"><UserCheck size={28} strokeWidth={1.7} aria-hidden="true" /></span>
+          <h3>Nenhuma aprovação pendente</h3>
+          <p>Os novos cadastros da sua empresa aparecerão aqui para você revisar e aprovar.</p>
+        </div>
+        : <div className="pending-users-table" role="region" tabIndex={0} aria-label="Usuários pendentes; role horizontalmente para ver todas as colunas">
+          <table><thead><tr><th scope="col">Nome</th><th scope="col">E-mail</th><th scope="col">Empresa vinculada</th><th scope="col">Ação</th></tr></thead>
+            <tbody>{estado.usuarios.map(usuario => <tr key={usuario.id}><td className="pending-users-name">{usuario.nome}</td><td>{usuario.email}</td><td>{usuario.empresaNome || 'Empresa vinculada'}</td>
+              <td><button type="button" className="primary-button pending-users-approve" disabled={salvando != null} onClick={() => aprovar(usuario)}><UserCheck size={16} aria-hidden="true" />{salvando === usuario.id ? 'Aprovando...' : 'Aprovar acesso'}</button></td>
+            </tr>)}</tbody></table></div>}
+    </section>
+  </div>;
 }

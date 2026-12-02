@@ -1,4 +1,5 @@
 import ResumoEmpresa from "../components/reports/ResumoEmpresa";
+import SkeletonLoading from "../components/common/SkeletonLoading";
 import ChamadoBadge from "../components/ticket/ChamadoBadge";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -537,14 +538,10 @@ export default function DashboardPage() {
     const intervalo = window.setInterval(() => definirAgora(Date.now()), 1000);
     return () => window.clearInterval(intervalo);
   }, []);
-  const chamadosUsuario =
-    usuario?.role === "support"
-      ? chamados
-      : chamados.filter((chamado) => chamado.ownerId === usuario?.id);
-  const dados = calcularDashboard(chamadosUsuario, agora);
+  const dados = calcularDashboard(chamados, agora);
   if (usuario?.perfil === "CLIENTE") {
     if (carregando)
-      return <p role="status">Carregando indicadores da empresa...</p>;
+      return <SkeletonLoading variante="dashboard" mensagem="Carregando indicadores da empresa..." />;
     if (erro) return <p role="alert">{erro}</p>;
     if (!usuario.empresaId)
       return (
@@ -562,9 +559,7 @@ export default function DashboardPage() {
         </p>
       )}
       {carregando ? (
-        <div className="dash-card dash-empty" role="status">
-          Carregando indicadores...
-        </div>
+        <SkeletonLoading variante="dashboard" mensagem="Carregando indicadores..." />
       ) : (
         <>
           <Indicadores dados={dados} />

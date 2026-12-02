@@ -1,4 +1,3 @@
-import MigracaoArquivos from "../components/layout/MigracaoArquivos";
 import { useAutenticacao } from "../hooks/useAuth";
 import PreferenciasNotificacao from "../components/layout/PreferenciasNotificacao";
 import { alterarSenha } from "../services/perfilService";
@@ -9,24 +8,17 @@ import { Eye, EyeOff, Save } from "lucide-react";
 export default function SettingsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { usuario } = useAutenticacao();
-  const admin = usuario?.perfil === "ADMIN";
-  const tab =
-    admin && searchParams.get("aba") === "arquivos"
-      ? "files"
-      : searchParams.get("aba") === "notificacoes"
-        ? "notifications"
-        : "security";
+  const global = usuario?.perfil === "SUPER_ADMIN";
+  const tab = !global && searchParams.get("aba") === "notificacoes"
+    ? "notifications"
+    : "security";
   const [showPassword, setShowPassword] = useState(false);
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("success");
   const [working, setWorking] = useState(false);
   function selectTab(nextTab) {
     setSearchParams(
-      nextTab === "files"
-        ? { aba: "arquivos" }
-        : nextTab === "notifications"
-          ? { aba: "notificacoes" }
-          : {},
+      nextTab === "notifications" ? { aba: "notificacoes" } : {},
     );
     setMessage("");
   }
@@ -121,7 +113,7 @@ export default function SettingsPage() {
           >
             Segurança
           </button>
-          <button
+          {!global && <button
             role="tab"
             id="aba-notifications"
             aria-controls="painel-configuracoes"
@@ -131,20 +123,7 @@ export default function SettingsPage() {
             onClick={() => selectTab("notifications")}
           >
             Notificações
-          </button>
-          {admin && (
-            <button
-              role="tab"
-              id="aba-files"
-              aria-controls="painel-configuracoes"
-              tabIndex={tab === "files" ? 0 : -1}
-              aria-selected={tab === "files"}
-              className={tab === "files" ? "selected" : ""}
-              onClick={() => selectTab("files")}
-            >
-              Arquivos
-            </button>
-          )}
+          </button>}
         </div>
 
         <section
@@ -239,8 +218,6 @@ export default function SettingsPage() {
                 </div>
               </form>
             </>
-          ) : tab === "files" ? (
-            <MigracaoArquivos />
           ) : (
             <PreferenciasNotificacao />
           )}

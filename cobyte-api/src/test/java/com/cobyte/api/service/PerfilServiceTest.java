@@ -29,7 +29,7 @@ class PerfilServiceTest {
     @BeforeEach void preparar() {
         usuarios = mock(UsuarioRepository.class);
         empresas = mock(EmpresaRepository.class);
-        service = new PerfilService(usuarios, mock(PasswordEncoder.class), empresas, fotos.toString());
+        service = new PerfilService(usuarios, mock(PasswordEncoder.class), empresas, fotos.toString(), null, mock(AuditoriaService.class));
         usuario = Usuario.builder().id(1L).nome("Cliente").email("cliente@teste.com")
                 .perfil(PerfilUsuario.CLIENTE).build();
         when(usuarios.findById(1L)).thenReturn(Optional.of(usuario));

@@ -33,6 +33,7 @@ public class MensagemService {
     private final ChamadoRepository chamadoRepository;
     private final UsuarioRepository usuarioRepository;
     private final HistoricoChamadoRepository historicoRepository;
+    private final AuditoriaService auditoria;
     private final AcessoChamadoService acesso;
     private final AnexoRepository anexoRepository;
     private final NotificacaoService notificacoes;
@@ -93,21 +94,26 @@ public class MensagemService {
                 .conteudo(req.conteudo())
                 .visivelApenasSuporte(!visivel)
                 .build());
+        auditoria.registrar(chamado.getEmpresa().getId(), autor, "MENSAGEM_CRIADA", "CHAMADO", chamado.getProtocolo(), null,
+                AuditoriaService.valores("mensagemId", mensagem.getId(), "notaInterna", !visivel, "tipo", tipo));
 
         // Primeira resposta do suporte ao cliente: alimenta o SLA
         if (ehSuporte && visivel && chamado.getPrimeiraRespostaEm() == null) {
             sla.registrarPrimeiraResposta(chamado, LocalDateTime.now());
-            registrarHistorico(chamado, autor, null,
+            registrarHistorico(chamado, autor, "primeiraRespostaEm", null,
                     chamado.getPrimeiraRespostaEm().toString());
         }
 
         // Cliente respondeu enquanto o suporte aguardava: o chamado volta para atendimento
         if (!ehSuporte && chamado.getStatus() == StatusChamado.AGUARDANDO_CLIENTE) {
+            var prazosAnteriores = AuditoriaService.valores("prazoResolucao", chamado.getPrazoResolucao(), "prazoPrimeiraResposta", chamado.getPrazoPrimeiraResposta());
             FluxoChamado.validarClassificacao(chamado, StatusChamado.EM_ATENDIMENTO);
-            registrarHistorico(chamado, autor,
+            registrarHistorico(chamado, autor, "status",
                     StatusChamado.AGUARDANDO_CLIENTE.codigo(), StatusChamado.EM_ATENDIMENTO.codigo());
             sla.aoAlterarStatus(chamado, autor, StatusChamado.EM_ATENDIMENTO);
             chamado.setStatus(StatusChamado.EM_ATENDIMENTO);
+            auditoria.registrar(chamado.getEmpresa().getId(), autor, "PRAZOS_ALTERADOS", "CHAMADO", chamado.getProtocolo(), prazosAnteriores,
+                    AuditoriaService.valores("prazoResolucao", chamado.getPrazoResolucao(), "prazoPrimeiraResposta", chamado.getPrazoPrimeiraResposta()));
             String alteracao = "Alteração: Aguardando solicitante -> Em atendimento";
             if (chamado.getResponsavel() != null)
                 notificacoes.emitir(chamado.getResponsavel(), usuarioId, chamado, "STATUS", "Status atualizado", alteracao, autor.getNome(), null);
@@ -154,7 +160,8 @@ public class MensagemService {
                 .orElseThrow(() -> new ResourceNotFoundException( "Usuário não encontrado"));
     }
 
-    private void registrarHistorico(Chamado chamado, Usuario usuario, String anterior, String novo) {
+    private void registrarHistorico(Chamado chamado, Usuario usuario, String campo, String anterior, String novo) {
+        auditoria.chamado(chamado, usuario, "CHAMADO_ALTERADO", campo, anterior, novo);
         historicoRepository.save(HistoricoChamado.builder()
                 .chamado(chamado)
                 .usuario(usuario)

@@ -30,6 +30,8 @@ public class AuthService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED,
                         "E-mail ou senha inválidos"));
 
+        if (!usuario.isAprovado()) throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                "Cadastro pendente de aprovação pela equipe responsável");
         TokenService.TokenGerado token = tokenService.gerar(usuario);
         return new LoginResponse(token.valor(), "Bearer", token.expiraEm(), UsuarioResumoResponse.from(usuario));
     }

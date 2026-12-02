@@ -25,7 +25,7 @@ public interface ChamadoRepository extends JpaRepository<Chamado, Long>, org.spr
     List<Long> buscarAlertasPendentes(@Param("ativos") java.util.Collection<com.cobyte.api.model.enums.StatusChamado> ativos,
                                     @Param("agora") LocalDateTime agora, @Param("limite") LocalDateTime limite,
                                     org.springframework.data.domain.Pageable pageable);
-    @Query("select new com.cobyte.api.dto.response.ResumoAvaliacoesResponse(avg(a.notaAvaliacao), count(a)) from Chamado c join c.avaliacao a where c.responsavel.id = :usuarioId or exists (select t.id from c.tecnicos t where t.id = :usuarioId)")
+    @Query("select new com.cobyte.api.dto.response.ResumoAvaliacoesResponse(avg(a.notaAvaliacao), count(a)) from Chamado c join c.avaliacao a where c.empresa.id = (select u.empresa.id from Usuario u where u.id = :usuarioId) and (c.responsavel.id = :usuarioId or exists (select t.id from c.tecnicos t where t.id = :usuarioId))")
     com.cobyte.api.dto.response.ResumoAvaliacoesResponse resumirAvaliacoes(@Param("usuarioId") Long usuarioId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -54,23 +54,27 @@ public interface ChamadoRepository extends JpaRepository<Chamado, Long>, org.spr
                             trunc(extract(epoch FROM prazo_resolucao - aberto_em)) * 80)
                 )) AS "slasEmRisco"
             FROM chamado
-            WHERE (CAST(:solicitanteId AS bigint) IS NULL OR solicitante_id = CAST(:solicitanteId AS bigint))
+            WHERE empresa_id = :empresaId AND (CAST(:solicitanteId AS bigint) IS NULL OR solicitante_id = CAST(:solicitanteId AS bigint))
             """, nativeQuery = true)
-    MetricasResumoRepository resumir(@Param("solicitanteId") Long solicitanteId,
+    MetricasResumoRepository resumir(@Param("solicitanteId") Long solicitanteId, @Param("empresaId") Long empresaId,
                                      @Param("agora") LocalDateTime agora);
 
     @Query("""
             SELECT c.prioridade AS prioridade, count(c) AS quantidade
             FROM Chamado c
-            WHERE (:solicitanteId IS NULL OR c.solicitante.id = :solicitanteId)
+            WHERE c.empresa.id = :empresaId AND (:solicitanteId IS NULL OR c.solicitante.id = :solicitanteId)
             GROUP BY c.prioridade
             """)
-    List<PrioridadeContagemRepository> contarPorPrioridade(@Param("solicitanteId") Long solicitanteId);
+    List<PrioridadeContagemRepository> contarPorPrioridade(@Param("solicitanteId") Long solicitanteId, @Param("empresaId") Long empresaId);
 
-    @Query("select count(distinct c) from Chamado c left join c.tecnicos t where (c.responsavel.id = :responsavelId or t.id = :responsavelId) and c.status not in :encerrados")
-    long countByResponsavelIdAndStatusNotIn(@Param("responsavelId") Long responsavelId,
+    @Query("select count(distinct c) from Chamado c left join c.tecnicos t where (c.responsavel.id = :responsavelId or t.id = :responsavelId) and c.empresa.id = :empresaId and c.status not in :encerrados")
+    long countByResponsavelIdAndStatusNotIn(@Param("responsavelId") Long responsavelId, @Param("empresaId") Long empresaId,
                                           @Param("encerrados") java.util.Collection<StatusChamado> encerrados);
 
+    @Query("select count(c) > 0 from Chamado c, Usuario u where c.idPublico = :publico and u.id = :usuarioId and u.aprovado = true and c.empresa.id = u.empresa.id")
+    boolean destinatarioPermitido(@Param("publico") java.util.UUID publico, @Param("usuarioId") Long usuarioId);
+    @Query("select count(c) > 0 from Chamado c, Usuario u where c.idPublico = :publico and lower(u.email) = lower(:email) and u.aprovado = true and c.empresa.id = u.empresa.id")
+    boolean destinatarioEmailPermitido(@Param("publico") java.util.UUID publico, @Param("email") String email);
     Optional<Chamado> findByProtocolo(String protocolo);
 
     @org.springframework.data.jpa.repository.Query("select c.id from Chamado c where c.idPublico = :idPublico")

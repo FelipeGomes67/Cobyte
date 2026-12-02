@@ -15,7 +15,7 @@ import java.time.LocalDateTime;
 public record ChamadoResponse(
         @Schema(description = "UUID público do chamado.", example = "9b7146e5-55be-4ae4-9187-cbf8f58c4061")
         java.util.UUID id,
-        @Schema(description = "Código público para exibição e busca.", example = "LAB-7K4M-Q2TX-9P6R")
+        @Schema(description = "Código público para exibição e busca.", example = "COB-7K4M-Q2TX-9P6R")
         String protocolo,
         @Schema(description = "Título do chamado.", example = "Falha no acesso ao sistema")
         String titulo,

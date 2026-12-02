@@ -16,7 +16,7 @@ public class AcessoChamadoService {
 
     /** Clientes sem empresa ainda aguardam a aprovação do vínculo. */
     public void exigirEmpresaVinculada(Usuario usuario) {
-        if (usuario != null && usuario.getPerfil() == PerfilUsuario.CLIENTE && usuario.getEmpresa() == null) {
+        if (usuario != null && (usuario.getPerfil() == PerfilUsuario.SUPER_ADMIN || usuario.getEmpresa() == null)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Vinculação de empresa pendente. Aguarde a aprovação pelo suporte.");
         }
@@ -24,8 +24,7 @@ public class AcessoChamadoService {
 
     public void exigirLeitura(Chamado chamado, Usuario usuario) {
         exigirEmpresaVinculada(usuario);
-        if (ehSuporte(usuario)) return;
-        if (!mesmaEmpresa(chamado, usuario)) negar();
+        if (!mesmaEmpresa(chamado, usuario) || usuario.getPerfil() == PerfilUsuario.ADMIN) negar();
     }
 
     public void exigirSolicitante(Chamado chamado, Usuario usuario) {
@@ -34,8 +33,9 @@ public class AcessoChamadoService {
     }
 
     public void exigirEdicao(Chamado chamado, Usuario usuario) {
+        exigirLeitura(chamado, usuario);
         if (ehSuporte(usuario)) {
-            if (usuario.getPerfil() != PerfilUsuario.ADMIN && !chamado.possuiTecnico(usuario.getId())) negar();
+            if (!chamado.possuiTecnico(usuario.getId())) negar();
         } else if (!mesmaEmpresa(chamado, usuario)) {
             negar();
         }
@@ -43,7 +43,7 @@ public class AcessoChamadoService {
 
     private boolean mesmaEmpresa(Chamado chamado, Usuario usuario) {
         return chamado != null && chamado.getEmpresa() != null && usuario != null
-                && usuario.getPerfil() == PerfilUsuario.CLIENTE && usuario.getEmpresa() != null
+                && usuario.getPerfil() != PerfilUsuario.SUPER_ADMIN && usuario.getEmpresa() != null
                 && usuario.getEmpresa().getId().equals(chamado.getEmpresa().getId());
     }
 

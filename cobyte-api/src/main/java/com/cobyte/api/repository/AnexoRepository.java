@@ -10,7 +10,7 @@ public interface AnexoRepository extends JpaRepository<Anexo, Long> {
     @org.springframework.data.jpa.repository.Query("select a from Anexo a where a.id = :id")
     java.util.Optional<Anexo> buscarParaMigracao(@org.springframework.data.repository.query.Param("id") Long id);
 
-    List<Anexo> findTop20ByIdGreaterThanOrderByIdAsc(Long id);
+    List<Anexo> findTop20ByChamadoEmpresaIdAndIdGreaterThanOrderByIdAsc(Long empresaId, Long id);
     @EntityGraph(attributePaths = {"chamado", "usuario"})
     List<Anexo> findByChamadoIdOrderByEnviadoEmAscIdAsc(Long chamadoId);
 

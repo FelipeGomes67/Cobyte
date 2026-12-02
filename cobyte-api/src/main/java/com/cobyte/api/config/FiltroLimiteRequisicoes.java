@@ -25,8 +25,9 @@ final class FiltroLimiteRequisicoes extends OncePerRequestFilter {
         String rota = request.getServletPath() + (request.getPathInfo() == null ? "" : request.getPathInfo());
         String metodo = request.getMethod();
         var identidade = SecurityContextHolder.getContext().getAuthentication();
-        boolean inferencia = rota.startsWith("/api/ai/") || ("POST".equals(metodo) &&
+        boolean inferencia = ("POST".equals(metodo) &&
                 (rota.equals("/api/chamados") || rota.equals("/api/chamados/transcrever-audio") ||
+                        rota.equals("/api/admin/empresa/instrucoes-ia/gerar") ||
                         rota.matches("/api/chamados/[^/]+/(transcrever-audio|reclassificar-ia)")));
         boolean reservou = false;
         try {
@@ -37,6 +38,8 @@ final class FiltroLimiteRequisicoes extends OncePerRequestFilter {
             } else if ("POST".equals(metodo) && (rota.equals("/api/auth/esqueci-senha")
                     || rota.equals("/api/auth/validar-codigo-recuperacao") || rota.equals("/api/auth/redefinir-senha"))) {
                 limites.consumir("recuperacao-ip:" + ipDireto(request), limites.cadastroIp);
+            } else if ("GET".equals(metodo) && rota.equals("/api/empresas/por-cnpj")) {
+                limites.consumir("cnpj-ip:" + ipDireto(request), limites.cadastroIp);
             } else if (inferencia && identidade instanceof JwtAuthenticationToken jwt) {
                 limites.consumir("ia:" + jwt.getName(), limites.iaUsuario);
                 limites.iniciarInferencia();

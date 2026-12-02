@@ -3,6 +3,7 @@ import { Trash2 } from 'lucide-react';
 import api from '../services/api';
 import { useTickets } from '../hooks/useTickets';
 import { useEstadoUrl } from '../hooks/useEstadoUrl';
+import { excluirChamadosEmLote } from '../utils/exclusaoChamados';
 import EstadoConteudo from '../components/common/EstadoConteudo';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import TabelaChamados from '../components/ticket/TabelaChamados';
@@ -13,51 +14,79 @@ export default function ChamadosAdmin() {
   const [tentativa, setTentativa] = useState(0);
   const { tickets, loading, error } = useTickets('pessoal', tentativa);
   const [excluidos, setExcluidos] = useState([]);
-  const [selecionado, setSelecionado] = useState(null);
+  const [selecionados, setSelecionados] = useState([]);
+  const [confirmacao, setConfirmacao] = useState(null);
   const [excluindo, setExcluindo] = useState(false);
-  const [aviso, setAviso] = useState('');
+  const [progresso, setProgresso] = useState({ processados: 0, total: 0 });
+  const [resultado, setResultado] = useState(null);
   const emCurso = useRef(false);
+  const disponiveis = tickets.filter(c => !excluidos.includes(String(c.id)));
+  const marcados = disponiveis.filter(c => selecionados.includes(String(c.id)));
+
   async function excluir() {
-    if (!selecionado || emCurso.current) return;
+    if (!confirmacao?.length || emCurso.current) return;
     emCurso.current = true;
     setExcluindo(true);
-    setAviso('');
+    setResultado(null);
+    setProgresso({ processados: 0, total: confirmacao.length });
     try {
-      const { data } = await api.delete('/chamados/' + selecionado.id);
-      setAviso(Array.isArray(data?.avisos) && data.avisos.length
-        ? data.avisos.join(' ')
-        : 'Chamado ' + selecionado.protocolo + ' e seus registros vinculados foram excluídos.');
-      setSelecionado(null);
-      setExcluidos(ids => [...ids, selecionado.id]);
-      window.dispatchEvent(new Event('cobyte-chamados-atualizados'));
-    } catch (erro) {
-      setSelecionado(null);
-      setAviso(erro.response?.data?.detail || erro.response?.data?.message || 'Não foi possível excluir o chamado. Atualize a lista antes de tentar novamente.');
+      const atual = await excluirChamadosEmLote(confirmacao,
+        id => api.delete('/chamados/' + encodeURIComponent(id), { notificarAtualizacaoChamados: false }), setProgresso);
+      const removidos = new Set(atual.removidos.map(c => c.id));
+      setExcluidos(ids => [...new Set([...ids, ...removidos])]);
+      setSelecionados(ids => [...new Set([...ids.filter(id => !removidos.has(id)), ...atual.falhas.map(c => c.id)])]);
+      setResultado(atual);
+      if (atual.removidos.length) window.dispatchEvent(new Event('cobyte-chamados-atualizados'));
+    } catch {
+      setResultado({ removidos: [], falhas: confirmacao.map(c => ({
+        ...c, mensagem: 'Não foi possível concluir a exclusão. Atualize a lista antes de tentar novamente.',
+      })), avisos: [] });
     } finally {
+      setConfirmacao(null);
       emCurso.current = false;
       setExcluindo(false);
     }
   }
+  const quantidade = confirmacao?.length || 0;
+  const efetivamenteExcluidos = resultado?.removidos.filter(c => !c.jaAusente).length || 0;
+  const ausentes = resultado?.removidos.filter(c => c.jaAusente).length || 0;
+  const protocolos = confirmacao?.slice(0, 5).map(c => c.protocolo || c.id).join(', ');
   return <div className="chamados-admin">
     <div className="page-heading">
       <div><div className="eyebrow">Central de Suporte</div><h1>Gerenciar chamados</h1>
-        <p>Consulte os chamados e gerencie a exclusão definitiva dos registros.</p></div>
+        <p>Consulte os chamados da sua empresa e gerencie a exclusão definitiva dos registros.</p></div>
     </div>
-    {aviso && <div className="chamados-admin-aviso" role="status">{aviso}</div>}
+    {resultado && <div className={'chamados-admin-aviso' + (resultado.falhas.length ? ' chamados-admin-aviso-erro' : '')}
+      role={resultado.falhas.length ? 'alert' : 'status'}>
+      {efetivamenteExcluidos > 0 && <p>{efetivamenteExcluidos === 1 ? '1 chamado excluído' : efetivamenteExcluidos + ' chamados excluídos'} com seus registros vinculados.</p>}
+      {ausentes > 0 && <p>{ausentes === 1 ? '1 chamado já não estava disponível.' : ausentes + ' chamados já não estavam disponíveis.'}</p>}
+      {resultado.falhas.length > 0 && <>
+        <p>Não foi possível excluir {resultado.falhas.length} {resultado.falhas.length === 1 ? 'chamado' : 'chamados'}. Eles continuam selecionados para nova tentativa.</p>
+        <details><summary>Ver chamados não excluídos</summary><ul>{resultado.falhas.map(c => <li key={c.id}><strong>{c.protocolo}</strong>: {c.mensagem}</li>)}</ul></details>
+      </>}
+      {resultado.avisos.length > 0 && <details><summary>Avisos sobre arquivos vinculados</summary>
+        <ul>{resultado.avisos.map((c, indice) => <li key={c.id + ':' + indice}><strong>{c.protocolo}</strong>: {c.mensagem}</li>)}</ul>
+      </details>}
+    </div>}
     {loading && <EstadoConteudo tipo="carregando" mensagem="Carregando chamados..." />}
     {error && <EstadoConteudo tipo="erro" mensagem={error} onTentar={() => setTentativa(v => v + 1)} />}
     {!loading && (!error || tickets.length > 0) && <TabelaChamados
-      tickets={tickets.filter(c => !excluidos.includes(c.id))}
-      query={busca} onSearch={setBusca} todosStatus vincularCodigo={false} tamanhoPagina={20}
+      tickets={disponiveis}
+      query={busca} onSearch={setBusca} ocultarEmpresa todosStatus permitirDetalhes={false} vincularCodigo={false} tamanhoPagina={20}
       titulo="Chamados para gerenciamento"
+      selecao={{ ids: marcados.map(c => String(c.id)), onAlterar: setSelecionados, desabilitada: excluindo,
+        onExcluir: () => setConfirmacao([...marcados]) }}
       renderAcao={c => <button type="button" className="chamados-admin-excluir" disabled={excluindo}
-        onClick={() => setSelecionado(c)} aria-label={'Excluir chamado ' + c.protocolo}>
+        onClick={() => setConfirmacao([c])} aria-label={'Excluir chamado ' + c.protocolo}>
         <Trash2 size={14} aria-hidden="true" /> Excluir
       </button>}
     />}
-    <ConfirmDialog open={!!selecionado} title="Excluir chamado definitivamente?"
-      message={'O chamado ' + (selecionado?.protocolo || '') + ' será apagado com mensagens, anexos, notificações, histórico, avaliação e triagem. Esta ação não pode ser desfeita.'}
-      confirmLabel={excluindo ? 'Excluindo...' : 'Excluir definitivamente'} busy={excluindo} Icone={Trash2}
-      onConfirm={excluir} onCancel={() => { if (!emCurso.current) setSelecionado(null); }} />
+    <ConfirmDialog open={!!confirmacao?.length}
+      title={quantidade === 1 ? 'Excluir chamado definitivamente?' : 'Excluir ' + quantidade + ' chamados definitivamente?'}
+      message={(quantidade === 1 ? 'O chamado ' + protocolos + ' será apagado' : 'Os ' + quantidade + ' chamados selecionados serão apagados: ' + protocolos + (quantidade > 5 ? ' e mais ' + (quantidade - 5) : ''))
+        + ', incluindo mensagens, anexos, notificações, histórico, avaliação e triagem. Esta ação não pode ser desfeita.'}
+      confirmLabel={excluindo ? 'Excluindo ' + progresso.processados + ' de ' + progresso.total + '...' : quantidade === 1 ? 'Excluir definitivamente' : 'Excluir ' + quantidade + ' chamados'}
+      busy={excluindo} Icone={Trash2} onConfirm={excluir}
+      onCancel={() => { if (!emCurso.current) setConfirmacao(null); }} />
   </div>;
 }

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { filtrarChamadosPorVisao } from "../utils/listagemChamados";
 import EstadoConteudo from "../components/common/EstadoConteudo";
 import { useEstadoUrl } from "../hooks/useEstadoUrl";
 import { useTickets } from "../hooks/useTickets";
@@ -26,7 +27,7 @@ export function TicketsPage({ mode }) {
     tickets: chamadosApi,
     loading,
     error,
-  } = useTickets("pessoal", tentativa);
+  } = useTickets(mode === "history" ? "empresa" : "pessoal", tentativa);
   const navigate = useNavigate();
   const { usuario: user } = useAutenticacao();
   const ehSuporte =
@@ -35,23 +36,7 @@ export function TicketsPage({ mode }) {
     user?.perfil === "ADMIN";
   const ehCliente = user?.perfil === "CLIENTE" || user?.role === "client";
 
-  const meus = chamadosApi.filter((ticket) => {
-    if (
-      ehSuporte &&
-      user?.id != null &&
-      ticket.tecnicos?.some((tecnico) => String(tecnico.id) === String(user.id))
-    )
-      return true;
-    const id = ehSuporte ? ticket.responsavelId : ticket.solicitanteId;
-    return id != null && user?.id != null && String(id) === String(user.id);
-  });
-  let tickets = mode === "mine" || !ehSuporte ? meus : chamadosApi;
-  const finalizados = ["Resolvido", "Fechado", "Cancelado"];
-  tickets = tickets.filter((ticket) =>
-    mode === "history"
-      ? finalizados.includes(ticket.status)
-      : !finalizados.includes(ticket.status),
-  );
+  const tickets = filtrarChamadosPorVisao(chamadosApi, user, mode);
   const title =
     mode === "history"
       ? "Histórico de chamados"
@@ -86,6 +71,7 @@ export function TicketsPage({ mode }) {
       )}
       {!loading && (!error || chamadosApi.length > 0) && (
         <TabelaChamados
+          ocultarEmpresa
           ocultarFiltroResponsavel={
             mode === "mine" || (!ehSuporte && mode !== "history")
           }

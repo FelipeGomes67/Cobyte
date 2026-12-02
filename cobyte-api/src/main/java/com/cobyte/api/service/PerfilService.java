@@ -32,6 +32,7 @@ public class PerfilService {
     private final com.cobyte.api.repository.EmpresaRepository empresas;
     private final Path diretorioFotos;
     private final ArquivosCompartilhadosService compartilhados;
+    private final AuditoriaService auditoria;
 
     public record FotoPerfilDownload(Resource recurso, MediaType mediaType) {}
 
@@ -40,7 +41,8 @@ public class PerfilService {
                          PasswordEncoder encoder,
                          com.cobyte.api.repository.EmpresaRepository empresas,
                          @Value("${cobyte.uploads.diretorio-fotos:./uploads/fotos}") String diretorioFotos,
-                         ArquivosCompartilhadosService compartilhados) {
+                         ArquivosCompartilhadosService compartilhados, AuditoriaService auditoria) {
+        this.auditoria = auditoria;
         this.compartilhados = compartilhados;
         this.usuarios = usuarios;
         this.encoder = encoder;
@@ -48,21 +50,9 @@ public class PerfilService {
         this.diretorioFotos = Path.of(diretorioFotos).toAbsolutePath().normalize();
     }
 
-    public PerfilService(UsuarioRepository usuarios, PasswordEncoder encoder,
-                         com.cobyte.api.repository.EmpresaRepository empresas, String diretorioFotos) {
-        this(usuarios, encoder, empresas, diretorioFotos, null);
-    }
-
-    // Construtor para compatibilidade com testes unitários
-    public PerfilService(UsuarioRepository usuarios,
-                         PasswordEncoder encoder,
-                         com.cobyte.api.repository.EmpresaRepository empresas) {
-        this(usuarios, encoder, empresas, "./uploads/fotos");
-    }
-
     @Transactional(readOnly = true)
-    public com.cobyte.api.dto.response.PaginaResponse<PerfilResponse> listarClientes(String busca, int page, int size) {
-        return com.cobyte.api.dto.response.PaginaResponse.from(usuarios.listarClientes(busca == null ? "" : busca.trim(),
+    public com.cobyte.api.dto.response.PaginaResponse<PerfilResponse> listarClientes(String busca, int page, int size, Long operadorId) {
+        return com.cobyte.api.dto.response.PaginaResponse.from(usuarios.listarClientes(empresaDoOperador(operadorId), busca == null ? "" : busca.trim(),
                         org.springframework.data.domain.PageRequest.of(page, size, org.springframework.data.domain.Sort.by("nome", "id")))
                 .map(PerfilResponse::from));
     }
@@ -80,17 +70,58 @@ public class PerfilService {
     }
 
     @Transactional(readOnly = true)
-    public java.util.List<com.cobyte.api.dto.response.EmpresaResumoResponse> listarEmpresas() {
-        return empresas.findByAtivaTrueOrderByNomeAsc().stream()
+    public java.util.List<com.cobyte.api.dto.response.EmpresaResumoResponse> listarEmpresas(Long usuarioId) {
+        var operador = usuario(usuarioId);
+        var lista = operador.getPerfil() == PerfilUsuario.SUPER_ADMIN
+                ? empresas.findByAtivaTrueOrderByNomeAsc() : java.util.List.of(operador.getEmpresa());
+        return lista.stream()
                 .map(e -> new com.cobyte.api.dto.response.EmpresaResumoResponse(e.getId(), e.getNome(), e.getCnpj())).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public com.cobyte.api.dto.response.EmpresaResumoResponse buscarEmpresaPorCnpj(String cnpj) {
+        var e = empresas.buscarAtivaPorCnpj(normalizarCnpj(cnpj))
+                .orElseThrow(() -> new ResourceNotFoundException("Empresa não encontrada"));
+        return new com.cobyte.api.dto.response.EmpresaResumoResponse(e.getId(), e.getNome(), e.getCnpj());
+    }
+
+    private String normalizarCnpj(String cnpj) {
+        String documento = cnpj == null ? "" : cnpj.trim().replaceAll("[./\\-]", "").toUpperCase(Locale.ROOT);
+        if (!documento.matches("[A-Z0-9]{12}[0-9]{2}"))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe o CNPJ completo");
+        return documento;
+    }
+
+    private Long empresaDoOperador(Long id) {
+        var u = usuario(id);
+        if (u.getEmpresa() == null) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Empresa obrigatória");
+        return u.getEmpresa().getId();
+    }
+
+    @Transactional(readOnly = true)
+    public FotoPerfilDownload carregarFotoAutorizada(Long alvoId, Long operadorId) {
+        var operador = usuario(operadorId);
+        if (!alvoId.equals(operadorId)) {
+            var alvo = usuario(alvoId);
+            if (!operador.isAprovado() || operador.getEmpresa() == null || alvo.getEmpresa() == null
+                    || !operador.getEmpresa().getId().equals(alvo.getEmpresa().getId()))
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Acesso negado à foto de outra empresa");
+        }
+        return carregarFoto(alvoId);
     }
 
     public PerfilResponse cadastrar(CadastroRequest r) {
         String email = normalizar(r.email());
         verificarEmail(email, null);
         validarSenha(r.senha());
-        return PerfilResponse.from(usuarios.saveAndFlush(Usuario.builder().nome(r.nome().trim())
-                .email(email).senhaHash(encoder.encode(r.senha())).perfil(PerfilUsuario.CLIENTE).empresa(null).empresaInformada(r.empresaInformada().trim()).build()));
+        var empresa = empresas.buscarAtivaPorCnpj(normalizarCnpj(r.cnpj()))
+                .orElseThrow(() -> new ResourceNotFoundException("Empresa não encontrada"));
+        if (!empresa.isAtiva()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Empresa inativa");
+        var salvo = usuarios.saveAndFlush(Usuario.builder().nome(r.nome().trim())
+                .email(email).senhaHash(encoder.encode(r.senha())).perfil(PerfilUsuario.CLIENTE).empresa(empresa).aprovado(false)
+                .empresaInformada(r.empresaInformada() == null ? null : r.empresaInformada().trim()).build());
+        auditoria.registrar(empresa.getId(), salvo, "CADASTRO_SOLICITADO", "USUARIO", salvo.getId().toString(), null, AuditoriaService.usuario(salvo));
+        return PerfilResponse.from(salvo);
     }
 
     @Transactional(readOnly = true)

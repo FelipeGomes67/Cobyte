@@ -33,23 +33,30 @@ public class PerfilController {
     public com.cobyte.api.dto.response.PaginaResponse<PerfilResponse> listarClientes(
             @RequestParam(required=false) @jakarta.validation.constraints.Size(max=255) String busca,
             @RequestParam(defaultValue="0") @jakarta.validation.constraints.Min(0) int page,
-            @RequestParam(defaultValue="20") @jakarta.validation.constraints.Min(1) @jakarta.validation.constraints.Max(100) int size) {
-        return service.listarClientes(busca,page,size);
+            @RequestParam(defaultValue="20") @jakarta.validation.constraints.Min(1) @jakarta.validation.constraints.Max(100) int size,
+            @AuthenticationPrincipal Jwt jwt) {
+        return service.listarClientes(busca,page,size,UsuarioLogado.id(jwt));
     }
 
     @PostMapping("/api/empresas")
     @ResponseStatus(HttpStatus.CREATED)
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('SUPORTE','ADMIN')")
-    @Operation(summary = "Cadastrar empresa", description = "SUPORTE/ADMIN. Cadastra empresa ativa com nome e CNPJ único.")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('SUPER_ADMIN')")
+    @Operation(summary = "Cadastrar empresa", description = "SUPER_ADMIN. Cadastra empresa ativa com nome e CNPJ único.")
     public com.cobyte.api.dto.response.EmpresaResumoResponse cadastrarEmpresa(@Valid @RequestBody CadastrarEmpresaRequest request) {
         return service.cadastrarEmpresa(request);
     }
 
     @GetMapping("/api/empresas")
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('SUPORTE','ADMIN')")
-    @Operation(summary = "Listar empresas ativas", description = "SUPORTE/ADMIN. Retorna as empresas ativas, ordenadas por nome. Clientes consultam somente seu vínculo em /api/usuarios/me.")
-    public java.util.List<com.cobyte.api.dto.response.EmpresaResumoResponse> empresas() {
-        return service.listarEmpresas();
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('CLIENTE','SUPORTE','ADMIN','SUPER_ADMIN')")
+    @Operation(summary = "Listar empresas ativas", description = "SUPER_ADMIN consulta o catálogo ativo; CLIENTE, SUPORTE e ADMIN consultam somente sua própria empresa.")
+    public java.util.List<com.cobyte.api.dto.response.EmpresaResumoResponse> empresas(@AuthenticationPrincipal Jwt jwt) {
+        return service.listarEmpresas(UsuarioLogado.id(jwt));
+    }
+
+    @GetMapping("/api/empresas/por-cnpj")
+    public com.cobyte.api.dto.response.EmpresaResumoResponse buscarPorCnpj(
+            @RequestParam @jakarta.validation.constraints.Size(max=18) String cnpj) {
+        return service.buscarEmpresaPorCnpj(cnpj);
     }
 
     @Operation(summary = "Cadastrar cliente", description = "Público. Cria perfil CLIENTE com senha BCrypt. É necessário vínculo cadastral com Empresa antes de abrir chamados.")
@@ -130,7 +137,7 @@ public class PerfilController {
         return service.removerFoto(UsuarioLogado.id(jwt));
     }
 
-    @Operation(summary = "Visualizar foto de perfil", description = "Autenticado. Somente a própria foto; SUPORTE/ADMIN podem consultar outras fotos.")
+    @Operation(summary = "Visualizar foto de perfil", description = "Autenticado. Própria foto ou foto de usuário da mesma empresa; sem cache.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Imagem de perfil"),
             @ApiResponse(responseCode = "401", ref = "#/components/responses/NaoAutenticado"),
@@ -138,9 +145,8 @@ public class PerfilController {
             @ApiResponse(responseCode = "404", ref = "#/components/responses/NaoEncontrado")
     })
     @GetMapping("/api/usuarios/{id}/foto")
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('SUPORTE','ADMIN') or #id.toString() == authentication.name")
-    public ResponseEntity<Resource> foto(@PathVariable Long id) {
-        var foto = service.carregarFoto(id);
+    public ResponseEntity<Resource> foto(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        var foto = service.carregarFotoAutorizada(id, UsuarioLogado.id(jwt));
         return ResponseEntity.ok()
                 .contentType(foto.mediaType())
                 .cacheControl(CacheControl.noStore())

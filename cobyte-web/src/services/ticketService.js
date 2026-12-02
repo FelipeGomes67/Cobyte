@@ -66,7 +66,7 @@ export async function criarChamadoApi({
   }
 
   const { data } = await api.post('/chamados', formData, {
-    timeout: 45000,
+    timeout: 90000,
     headers: {
       'Content-Type': 'multipart/form-data',
     },
@@ -420,7 +420,7 @@ export async function baixarArquivoAnexo(anexoId, nomeArquivo) {
 }
 
 /** GET /chamados/{id} com suporte a busca simultânea de anexos e mensagens. */
-export async function obterChamadoPorId(id) {
+export async function obterChamadoPorId(id, { signal } = {}) {
   if (id === undefined || id === null || String(id).trim() === '') {
     throw new Error('Chamado não informado.');
   }
@@ -430,9 +430,9 @@ export async function obterChamadoPorId(id) {
     const idLimpo = encodeURIComponent(String(id).replace(/^#/, ''));
 
     const [chamadoRes, anexosRes, mensagensRes] = await Promise.allSettled([
-      api.get(`/chamados/${idLimpo}`, { headers }),
-      api.get(`/chamados/${idLimpo}/anexos`, { headers }),
-      api.get(`/chamados/${idLimpo}/mensagens`, { headers }),
+      api.get(`/chamados/${idLimpo}`, { headers, signal }),
+      api.get(`/chamados/${idLimpo}/anexos`, { headers, signal }),
+      api.get(`/chamados/${idLimpo}/mensagens`, { headers, signal }),
     ]);
 
     if (chamadoRes.status === 'rejected') {

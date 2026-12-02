@@ -44,5 +44,8 @@ public class TriagemController {
             @ApiResponse(responseCode = "500", ref = "#/components/responses/ErroInterno")
     })
     @GetMapping("/api/chamados/{id}/classificacao-ia")
-    public TriagemResponse buscar(@PathVariable UUID id) { return service.buscar(identificador.interno(id)); }
+    public TriagemResponse buscar(@PathVariable UUID id,
+            @org.springframework.security.core.annotation.AuthenticationPrincipal org.springframework.security.oauth2.jwt.Jwt jwt) {
+        return service.buscar(identificador.interno(id), com.cobyte.api.config.UsuarioLogado.id(jwt));
+    }
 }

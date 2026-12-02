@@ -50,6 +50,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return montar(status, mensagem, List.of(), request, headers);
     }
 
+    @ExceptionHandler(GeracaoDiretrizesIndisponivelException.class)
+    public ResponseEntity<Object> geracaoDiretrizesIndisponivel(
+            GeracaoDiretrizesIndisponivelException ex, WebRequest request) {
+        return montar(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), List.of(), request);
+    }
+
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<Object> acessoNegado(AccessDeniedException ex, WebRequest request) {
         return montar(HttpStatus.FORBIDDEN, "Você não tem permissão para esta ação", List.of(), request);

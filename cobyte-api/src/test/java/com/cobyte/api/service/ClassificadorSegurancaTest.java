@@ -12,10 +12,37 @@ import static org.junit.jupiter.api.Assertions.*;
 class ClassificadorSegurancaTest {
     private static final String VALIDO = """
             {"informacoesInsuficientes":false,"informacoesFaltantes":"","foraDoEscopo":false,"motivoCancelamento":"",
-             "categoriaGeradaIa":"ERRO_FUNCIONAL","prioridadeGeradaIa":"ALTA","tituloGeradoIa":"Falha ao salvar uma prescrição",
-             "resumoTecnicoIa":{"sintomaObservado":"A prescrição não pode ser salva.","impactoOperacional":"A operação de salvar está bloqueada."},
+             "categoriaGeradaIa":"ERRO_FUNCIONAL","prioridadeGeradaIa":"ALTA","tituloGeradoIa":"Falha ao concluir operação essencial",
+             "resumoTecnicoIa":{"sintomaObservado":"A operação essencial está bloqueada.","impactoOperacional":"A operação de salvar está bloqueada."},
              "justificativaIa":"Operação essencial está bloqueada."}
             """;
+
+    @Test void timeoutLiberaExecucaoEPermiteProximaClassificacao() throws Exception {
+        var iniciou = new java.util.concurrent.CountDownLatch(1);
+        var interrompeu = new java.util.concurrent.CountDownLatch(1);
+        var chamadas = new java.util.concurrent.atomic.AtomicInteger();
+        var classificador = new ClassificadorIaService(ChatClient.builder(prompt -> {
+            if (chamadas.incrementAndGet() == 1) {
+                iniciou.countDown();
+                try { new java.util.concurrent.CountDownLatch(1).await(); }
+                catch (InterruptedException e) {
+                    interrompeu.countDown();
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException("Modelo interrompido", e);
+                }
+            }
+            return new ChatResponse(List.of(new Generation(new AssistantMessage(VALIDO))));
+        }), new ObjectMapper(), 500, 768);
+        try {
+            var resultado = classificador.classificar("Falha", "Não consigo concluir a operação essencial").orElseThrow();
+            assertTrue(iniciou.await(1, java.util.concurrent.TimeUnit.SECONDS));
+            assertTrue(interrompeu.await(1, java.util.concurrent.TimeUnit.SECONDS));
+            assertFalse(resultado.foraDoEscopo());
+            assertTrue(resultado.justificativa().contains("[Emergência]"));
+            var recuperada = classificador.classificar("Falha", "Não consigo concluir a operação essencial").orElseThrow();
+            assertTrue(recuperada.justificativa().contains("[Enriquecida]"));
+        } finally { classificador.encerrar(); }
+    }
 
     @Test void validaContratoCompletoERejeitaSaidaManipulada() {
         assertDoesNotThrow(() -> ClassificadorIaService.validarRespostaEstrita(VALIDO));
@@ -49,11 +76,31 @@ class ClassificadorSegurancaTest {
         } finally { classificador.encerrar(); }
     }
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {
+            "Erro ao concluir uma transferência no sistema",
+            "Erro ao finalizar venda no aplicativo",
+            "Erro ao salvar registro na tela"
+    })
+    void contextoTecnicoProtegeContraCancelamentoIndependenteDoSegmento(String relato) {
+        String foraDoEscopo = VALIDO.replace("\"foraDoEscopo\":false", "\"foraDoEscopo\":true")
+                .replace("\"motivoCancelamento\":\"\"", "\"motivoCancelamento\":\"O assunto seria alheio ao suporte técnico.\"");
+        var classificador = new ClassificadorIaService(ChatClient.builder(prompt ->
+                new ChatResponse(List.of(new Generation(new AssistantMessage(foraDoEscopo))))),
+                new ObjectMapper(), 5000, 768);
+        try {
+            var resultado = classificador.classificar("", relato).orElseThrow();
+            assertFalse(resultado.foraDoEscopo());
+            assertEquals(com.cobyte.api.model.enums.CategoriaChamado.ERRO_FUNCIONAL, resultado.categoria());
+            assertTrue(resultado.justificativa().contains("Revisão necessária"));
+        } finally { classificador.encerrar(); }
+    }
+
     @Test void respostaInvalidaCaiEmRegrasLocaisSemAceitarPrioridadeForjada() {
         var classificador = new ClassificadorIaService(ChatClient.builder(prompt -> new ChatResponse(List.of(
                 new Generation(new AssistantMessage(VALIDO.replace("\"ALTA\"", "\"ADMIN\"")))))), new ObjectMapper(), 5000, 768);
         try {
-            var resultado = classificador.classificar("Falha", "Não consigo salvar a prescrição").orElseThrow();
+            var resultado = classificador.classificar("Falha", "Não consigo concluir a operação essencial").orElseThrow();
             assertEquals(com.cobyte.api.model.enums.Prioridade.ALTA, resultado.prioridade());
             assertFalse(resultado.foraDoEscopo());
         } finally { classificador.encerrar(); }

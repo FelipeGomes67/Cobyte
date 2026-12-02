@@ -70,3 +70,11 @@
   .admin-list-heading { padding: 16px; flex-wrap: wrap; }
   .admin-table table { min-width: 620px; }
 }
+
+.admin-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.admin-info { color: #64748b; font-size: 13px; }
+.admin-erro { border-color: #fecaca; background: #fef2f2; color: #991b1b; }
+.admin-page .admin-form label, .admin-page .admin-form input, .admin-page .admin-form select { font-size: 14px; }
+.admin-page .admin-form p { font-size: 14px; }
+.admin-page .secondary-button { min-height: 40px; }
+.admin-page .admin-empresa-selecionada { background: #f8fafc; padding: 14px; border-radius: 8px; color: #334155; }

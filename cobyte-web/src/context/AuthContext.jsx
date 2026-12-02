@@ -85,10 +85,9 @@ export function ProvedorAutenticacao({ children: conteudo }) {
   const cadastrar = useCallback(async dados => {
     definirCarregando(true);
     try {
-      const usuarioAutenticado = await cadastrarUsuario(dados);
-      definirUsuario(usuarioAutenticado);
+      const cadastro = await cadastrarUsuario(dados);
       definirErroSessao('');
-      return usuarioAutenticado;
+      return cadastro;
     } finally {
       definirCarregando(false);
     }

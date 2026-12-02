@@ -25,10 +25,13 @@ public class UsuarioController {
 
 
     @GetMapping("/pendentes")
-    public List<UsuarioResponse> pendentes() { return service.pendentes(); }
+    public List<UsuarioResponse> pendentes(@org.springframework.security.core.annotation.AuthenticationPrincipal org.springframework.security.oauth2.jwt.Jwt jwt) {
+        return service.pendentes(com.cobyte.api.config.UsuarioLogado.id(jwt));
+    }
 
     @PatchMapping("/{id}/aprovar")
-    public UsuarioResponse aprovar(@PathVariable Long id, @Valid @RequestBody AprovarUsuarioRequest request) {
-        return service.aprovar(id, request.empresaId());
+    public UsuarioResponse aprovar(@PathVariable Long id, @Valid @RequestBody AprovarUsuarioRequest request,
+            @org.springframework.security.core.annotation.AuthenticationPrincipal org.springframework.security.oauth2.jwt.Jwt jwt) {
+        return service.aprovar(id, request.empresaId(), com.cobyte.api.config.UsuarioLogado.id(jwt));
     }
 }

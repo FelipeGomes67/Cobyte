@@ -63,7 +63,7 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   resposta => {
     const metodo = resposta.config?.method?.toLowerCase();
-    if (metodo && metodo !== 'get' && /\/chamados(?:\/|$)/.test(resposta.config?.url || '')) {
+    if (resposta.config?.notificarAtualizacaoChamados !== false && metodo && metodo !== 'get' && /\/chamados(?:\/|$)/.test(resposta.config?.url || '')) {
       window.dispatchEvent(new Event('cobyte-chamados-atualizados'));
     }
     return resposta;

@@ -21,7 +21,7 @@ import java.util.List;
 @RestController @RequiredArgsConstructor @PreAuthorize("hasAnyRole('SUPORTE','ADMIN')")
 public class RelatorioController {
     private final RelatorioService service;
-    @Operation(summary = "Consultar dashboard operacional", description = "Críticos ativos, SLAs em risco (80% do prazo ainda não vencido), histórico das últimas 24h, distribuição global e até 10 chamados ativos do responsável logado ordenados por prioridade/prazo.")
+    @Operation(summary = "Consultar dashboard operacional", description = "Críticos ativos, SLAs em risco (80% do prazo ainda não vencido), histórico das últimas 24h, distribuição da empresa e até 10 chamados ativos do responsável logado ordenados por prioridade/prazo.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Operação realizada com sucesso"),
             @ApiResponse(responseCode = "401", ref = "#/components/responses/NaoAutenticado"),
@@ -38,7 +38,7 @@ public class RelatorioController {
             @ApiResponse(responseCode = "403", ref = "#/components/responses/AcessoNegado"),
             @ApiResponse(responseCode = "500", ref = "#/components/responses/ErroInterno")
     })
-    @GetMapping("/api/relatorios/kpis") public KpisResponse kpis() { return service.kpis(); }
+    @GetMapping("/api/relatorios/kpis") public KpisResponse kpis(@AuthenticationPrincipal Jwt jwt) { return service.kpis(UsuarioLogado.id(jwt)); }
     @Operation(summary = "Agrupar chamados por categoria", description = "Inclui todos os chamados, categorias com zero e SEM_CLASSIFICACAO.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Operação realizada com sucesso"),
@@ -46,7 +46,7 @@ public class RelatorioController {
             @ApiResponse(responseCode = "403", ref = "#/components/responses/AcessoNegado"),
             @ApiResponse(responseCode = "500", ref = "#/components/responses/ErroInterno")
     })
-    @GetMapping("/api/relatorios/por-categoria") public List<GrupoContagemResponse> categorias() { return service.categorias(); }
+    @GetMapping("/api/relatorios/por-categoria") public List<GrupoContagemResponse> categorias(@AuthenticationPrincipal Jwt jwt) { return service.categorias(UsuarioLogado.id(jwt)); }
     @Operation(summary = "Agrupar chamados por prioridade", description = "Inclui todos os chamados, prioridades com zero e SEM_CLASSIFICACAO.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Operação realizada com sucesso"),
@@ -54,7 +54,7 @@ public class RelatorioController {
             @ApiResponse(responseCode = "403", ref = "#/components/responses/AcessoNegado"),
             @ApiResponse(responseCode = "500", ref = "#/components/responses/ErroInterno")
     })
-    @GetMapping("/api/relatorios/por-prioridade") public List<GrupoContagemResponse> prioridades() { return service.prioridades(); }
+    @GetMapping("/api/relatorios/por-prioridade") public List<GrupoContagemResponse> prioridades(@AuthenticationPrincipal Jwt jwt) { return service.prioridades(UsuarioLogado.id(jwt)); }
     @Operation(summary = "Consultar evolução mensal", description = "Retorna os 12 meses do ano, preenchendo zeros. Abertos pela data de abertura; resolvidos pela data de resolução atual.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Operação realizada com sucesso"),
@@ -64,5 +64,5 @@ public class RelatorioController {
             @ApiResponse(responseCode = "500", ref = "#/components/responses/ErroInterno")
     })
     @GetMapping("/api/relatorios/evolucao-mensal")
-    public List<EvolucaoMensalResponse> evolucao(@RequestParam @Min(1900) @Max(9998) int ano) { return service.evolucao(ano); }
+    public List<EvolucaoMensalResponse> evolucao(@RequestParam @Min(1900) @Max(9998) int ano, @AuthenticationPrincipal Jwt jwt) { return service.evolucao(ano, UsuarioLogado.id(jwt)); }
 }

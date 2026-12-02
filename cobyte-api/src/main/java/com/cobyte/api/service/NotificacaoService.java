@@ -32,16 +32,14 @@ public class NotificacaoService {
         }
         var usuario = usuario(id);
         var pagina = PageRequest.of(page, size);
-        var itens = notificacoes.filtrar(id,
-                usuario.getPerfil() == com.cobyte.api.model.enums.PerfilUsuario.CLIENTE, filtro, pagina);
+        var itens = notificacoes.filtrar(id, filtro, pagina);
         return itens.map(NotificacaoResponse::from);
     }
 
     @Transactional(readOnly = true)
     public long contador(Long id) {
         var usuario = usuario(id);
-        return notificacoes.contarNaoLidasVisiveis(id,
-                usuario.getPerfil() == com.cobyte.api.model.enums.PerfilUsuario.CLIENTE);
+        return notificacoes.contarNaoLidasVisiveis(id);
     }
 
     public void marcarLida(Long id, Long usuarioId) {
@@ -51,7 +49,7 @@ public class NotificacaoService {
     }
 
     public void emitirParaSuportes(Long autorId, Chamado chamado, String tipo, String titulo, String texto, String autorNome, String observacao) {
-        usuarios.findByPerfil(com.cobyte.api.model.enums.PerfilUsuario.SUPORTE)
+        usuarios.findByPerfilAndEmpresaIdAndAprovadoTrue(com.cobyte.api.model.enums.PerfilUsuario.SUPORTE, chamado.getEmpresa().getId())
                 .forEach(u -> emitir(u, autorId, chamado, tipo, titulo, texto, autorNome, observacao));
     }
 
@@ -112,8 +110,7 @@ public class NotificacaoService {
 
     public void emitir(Usuario destinatario, Long autorId, Chamado chamado, String tipo, String titulo, String texto, String autorNome, String observacao) {
         if (destinatario == null || destinatario.getId().equals(autorId)) return;
-        if (chamado != null && destinatario.getPerfil() == com.cobyte.api.model.enums.PerfilUsuario.CLIENTE
-                && (destinatario.getEmpresa() == null || chamado.getEmpresa() == null
+        if (chamado != null && (destinatario.getEmpresa() == null || chamado.getEmpresa() == null
                 || !destinatario.getEmpresa().getId().equals(chamado.getEmpresa().getId()))) return;
         String chave = switch (tipo) {
             case "MENSAGEM" -> "novasMensagens";

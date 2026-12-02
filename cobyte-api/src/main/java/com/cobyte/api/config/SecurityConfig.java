@@ -43,20 +43,25 @@ public class SecurityConfig {
                                 "/api-docs", "/api-docs.yaml", "/api-docs/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/cadastrar",
                                 "/api/auth/esqueci-senha", "/api/auth/validar-codigo-recuperacao", "/api/auth/redefinir-senha").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/empresas").hasAnyRole("SUPORTE", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/empresas/por-cnpj").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/empresas").hasAnyRole("CLIENTE", "SUPORTE", "ADMIN", "SUPER_ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/usuarios/*/foto").authenticated()
                         // Quarentena permite somente consultar/editar a própria conta.
                         .requestMatchers("/api/auth/me", "/api/usuarios/me", "/api/usuarios/me/senha",
                                 "/api/usuarios/me/foto", "/api/usuarios/alterar-senha").authenticated()
+                        .requestMatchers("/api/super-admin/**").hasRole("SUPER_ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/empresas").hasRole("SUPER_ADMIN")
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/dashboard/**", "/api/relatorios/**", "/api/metricas/**").hasAnyRole("SUPORTE", "ADMIN")
-                        // endpoints antigos de laboratório
-                        .requestMatchers("/api/ai/**").hasRole("ADMIN")
+                        // Rotas experimentais antigas desativadas.
+                        .requestMatchers("/api/ai/**").denyAll()
                         .requestMatchers("/api/chamados/metricas/**").hasAnyRole("SUPORTE", "ADMIN")
+                        // ADMIN gerencia a lista e a exclusão; não participa do atendimento.
+                        .requestMatchers(HttpMethod.GET, "/api/chamados", "/api/chamados/meus")
+                        .hasAnyRole("CLIENTE", "SUPORTE", "ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/chamados/*").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/chamados").hasRole("CLIENTE")
-                        .requestMatchers(HttpMethod.PATCH,
-                                "/api/chamados/*/assumir")
-                        .hasAnyRole("SUPORTE", "ADMIN")
+                        .requestMatchers("/api/chamados/**").hasAnyRole("CLIENTE", "SUPORTE")
                         .anyRequest().hasAnyRole("CLIENTE", "SUPORTE", "ADMIN")
                 )
                 .oauth2ResourceServer(oauth2 -> oauth2
@@ -87,7 +92,7 @@ public class SecurityConfig {
             if (!usuario.versaoSessaoAtual().equals(jwt.getClaimAsString("versaoSessao"))) {
                 throw new org.springframework.security.oauth2.server.resource.InvalidBearerTokenException("Sessão revogada");
             }
-            boolean pendente = usuario.getPerfil() == com.cobyte.api.model.enums.PerfilUsuario.CLIENTE
+            boolean pendente = !usuario.isAprovado() || usuario.getPerfil() == com.cobyte.api.model.enums.PerfilUsuario.CLIENTE
                     && usuario.getEmpresa() == null;
             return List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority(
                     "ROLE_" + (pendente ? "PENDENTE" : usuario.getPerfil().name())));

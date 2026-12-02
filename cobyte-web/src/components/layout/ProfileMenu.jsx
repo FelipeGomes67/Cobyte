@@ -3,6 +3,42 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronDown, Ellipsis, LogOut, Settings, UserRound } from 'lucide-react';
 
+function NomePerfil({ nome }) {
+  const elemento = useRef(null);
+  const [texto, setTexto] = useState(nome);
+  useEffect(() => {
+    const alvo = elemento.current;
+    if (!alvo) return undefined;
+    const contexto = document.createElement('canvas').getContext('2d');
+    if (!contexto) return undefined;
+    let ativo = true;
+    function ajustar() {
+      if (!ativo) return;
+      const estilo = getComputedStyle(alvo);
+      contexto.font = estilo.font;
+      const largura = alvo.clientWidth;
+      const letras = Array.from(nome);
+      if (contexto.measureText(nome).width <= largura) {
+        setTexto(nome);
+        return;
+      }
+      let inicio = 0, fim = letras.length;
+      while (inicio < fim) {
+        const meio = Math.ceil((inicio + fim) / 2);
+        if (contexto.measureText(letras.slice(0, meio).join('') + '...').width <= largura) inicio = meio;
+        else fim = meio - 1;
+      }
+      setTexto(letras.slice(0, inicio).join('').trimEnd() + '...');
+    }
+    const observador = new ResizeObserver(ajustar);
+    observador.observe(alvo);
+    ajustar();
+    document.fonts.ready.then(ajustar);
+    return () => { ativo = false; observador.disconnect(); };
+  }, [nome]);
+  return <strong ref={elemento} title={nome} aria-label={nome}>{texto}</strong>;
+}
+
 export default function ProfileMenu({ user, onRequestLogout, onNavigate, variant = 'sidebar' }) {
   const [open, setOpen] = useState(false);
   const [rendered, setRendered] = useState(false); // mantém o menu montado durante a animação de saída
@@ -11,7 +47,7 @@ export default function ProfileMenu({ user, onRequestLogout, onNavigate, variant
   const triggerRef = useRef(null);
   const focusFirstRef = useRef(false);
   const menuId = useId();
-  const roleLabel = user.perfil === 'ADMIN' ? 'Admin' : user.role === 'support' ? 'Suporte' : 'Cliente';
+  const roleLabel = ({ SUPER_ADMIN: 'Super admin', ADMIN: 'Admin da empresa', SUPORTE: 'Suporte', CLIENTE: 'Cliente' })[user.perfil] || 'Usuário';
 
   const closeMenu = useCallback((returnFocus = false) => {
     setOpen(false);
@@ -111,7 +147,7 @@ export default function ProfileMenu({ user, onRequestLogout, onNavigate, variant
       <button className="sidebar-user" {...triggerProps} aria-label={`Menu de ${user?.name || user?.nome || 'usuário'}`}>
         <Avatar user={user} />
         <span className="sidebar-user-label">
-          <strong>{user?.name || user?.nome || 'Fidalgo'}</strong>
+          <NomePerfil nome={user?.name || user?.nome || 'Fidalgo'} />
           <small>{roleLabel}</small>
         </span>
         <span className="profile-more-icon" aria-hidden="true">

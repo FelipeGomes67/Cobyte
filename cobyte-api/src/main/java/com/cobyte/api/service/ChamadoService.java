@@ -1,5 +1,6 @@
 package com.cobyte.api.service;
 
+import com.cobyte.api.dto.ContextoTriagemEmpresa;
 import com.cobyte.api.dto.response.ChamadoResponse;
 import com.cobyte.api.exception.ResourceNotFoundException;
 import com.cobyte.api.dto.request.AbrirChamadoRequest;
@@ -43,7 +44,7 @@ public class ChamadoService {
 
     private final ChamadoRepository chamadoRepository;
     private final UsuarioRepository usuarioRepository;
-    private final PoliticaSlaRepository politicaSlaRepository;
+    private final PoliticaSlaService politicaSla;
     private final ClassificacaoIaRepository classificacaoIaRepository;
     private final HistoricoChamadoRepository historicoRepository;
     private final ClassificadorIaService classificador;
@@ -53,6 +54,7 @@ public class ChamadoService {
     private final LeituraChamadoService leituras;
     private final AnexoService anexos;
     private final SlaChamadoService sla;
+    private final AuditoriaService auditoria;
 
     @Transactional(readOnly = true)
     public org.springframework.data.domain.Page<ChamadoResponse> filtrar(Long usuarioId, String busca,
@@ -62,6 +64,7 @@ public class ChamadoService {
         acesso.exigirEmpresaVinculada(u);
         org.springframework.data.jpa.domain.Specification<Chamado> spec=(root,q,cb)->{
             var p=new java.util.ArrayList<jakarta.persistence.criteria.Predicate>();
+            p.add(cb.equal(root.get("empresa").get("id"), u.getEmpresa().getId()));
             if (!acesso.ehSuporte(u)) {
                 p.add(cb.equal(root.get("solicitante").get("id"), usuarioId));
                 p.add(cb.equal(root.get("empresa").get("id"), u.getEmpresa().getId()));
@@ -104,9 +107,10 @@ public class ChamadoService {
         Usuario tecnico=buscarUsuarioDoSuporte(tecnicoId);
         Chamado c=chamadoRepository.findParaAvaliacao(id).orElseThrow(()->new com.cobyte.api.exception.ResourceNotFoundException("Chamado não encontrado"));
         acesso.exigirEdicao(c, autor);
+        acesso.exigirLeitura(c, tecnico);
         if(c.getStatus()==StatusChamado.RESOLVIDO || c.getStatus().finalizado())
             throw new ResponseStatusException(HttpStatus.CONFLICT,"Chamado já encerrado");
-        registrarHistorico(c,autor,c.getResponsavel()==null?null:c.getResponsavel().getId().toString(),tecnicoId.toString());
+        registrarHistorico(c,autor,"responsavel",c.getResponsavel()==null?null:c.getResponsavel().getId().toString(),tecnicoId.toString());
         c.adicionarTecnico(tecnico);
         c.setResponsavel(tecnico);
         String detalheAtribuicao = "Chamado atribuído para o responsável " + tecnico.getNome();
@@ -175,23 +179,26 @@ public class ChamadoService {
         exigirSolicitanteCliente(buscarUsuario(solicitanteId));
 
         // ETAPA 1 (Transação DB): Salva o chamado inicial e envia os anexos para obter o chamadoId
-        Long chamadoId = tx.execute(status -> {
+        var abertura = tx.execute(status -> {
             Long id = criarChamado(solicitanteId, req);
             arquivos.forEach(arquivo -> anexos.enviar(id, solicitanteId, arquivo));
             if (audio != null) anexos.enviarAudio(id, solicitanteId, audio);
-            return id;
+            var chamado = chamadoRepository.findById(id).orElseThrow();
+            return new AberturaTriagem(id, ContextoTriagemEmpresa.from(chamado.getEmpresa()));
         });
+        Long chamadoId = abertura.chamadoId();
+        var contexto = abertura.contexto();
 
         // ETAPA 2 (Fora da Transação): Executa a chamada do classificador IA
-        final Optional<ClassificacaoIaResultadoReponse> ia = triarComIa(req);
+        final Optional<ClassificacaoIaResultadoReponse> ia = triarComIa(req, contexto);
 
         // ETAPA 3 (Transação DB): Grava prioridade, categoria, SLA e salva a entidade ClassificacaoIa
         try {
-            return tx.execute(status -> aplicarClassificacao(chamadoId, ia));
+            return tx.execute(status -> aplicarClassificacao(chamadoId, ia, contexto));
         } catch (Exception e) {
             log.error("Erro ao aplicar classificação no chamado {}: {}. Tentando triagem padrão.", chamadoId, e.getMessage(), e);
             try {
-                return tx.execute(status -> aplicarClassificacao(chamadoId, Optional.of(respostaPadraoIa())));
+                return tx.execute(status -> aplicarClassificacao(chamadoId, Optional.of(respostaPadraoIa()), contexto));
             } catch (Exception e2) {
                 log.error("Triagem padrão também falhou no chamado {}: {}. Aplicando classificação mínima.", chamadoId, e2.getMessage(), e2);
                 return tx.execute(status -> {
@@ -202,9 +209,12 @@ public class ChamadoService {
         }
     }
 
-    /** Executa a triagem fora de transação, respeitando cobyte.ia.timeout-ms; nunca lança, sempre devolve um resultado. */
-    private Optional<ClassificacaoIaResultadoReponse> triarComIa(AbrirChamadoRequest req) {
-        return classificador.classificar(req.titulo(), req.descricao());
+    private record AberturaTriagem(Long chamadoId, ContextoTriagemEmpresa contexto) {}
+
+    /** Executa a triagem fora de transação, respeitando cobyte.ia.timeout-ms e normalizando resposta ausente. */
+    private Optional<ClassificacaoIaResultadoReponse> triarComIa(AbrirChamadoRequest req, ContextoTriagemEmpresa contexto) {
+        return classificador.classificar(req.titulo(), req.descricao(), contexto)
+                .or(() -> Optional.of(respostaPadraoIa()));
     }
 
     private ClassificacaoIaResultadoReponse respostaPadraoIa() {
@@ -227,8 +237,8 @@ public class ChamadoService {
         List<Chamado> chamados;
         if (acesso.ehSuporte(usuario)) {
             chamados = solicitanteIdFiltro != null
-                    ? chamadoRepository.findBySolicitanteIdOrderByAbertoEmDesc(solicitanteIdFiltro)
-                    : chamadoRepository.findAll(Sort.by(Sort.Direction.DESC, "abertoEm"));
+                    ? chamadoRepository.findBySolicitanteIdAndEmpresaIdOrderByAbertoEmDesc(solicitanteIdFiltro, usuario.getEmpresa().getId())
+                    : chamadoRepository.findByEmpresaIdOrderByAbertoEmDesc(usuario.getEmpresa().getId());
         } else {
             chamados = chamadoRepository.findBySolicitanteIdAndEmpresaIdOrderByAbertoEmDesc(
                     usuario.getId(), usuario.getEmpresa().getId());
@@ -255,6 +265,7 @@ public class ChamadoService {
         Chamado chamado = chamadoRepository.findParaAvaliacao(chamadoId)
                 .orElseThrow(() -> new com.cobyte.api.exception.ResourceNotFoundException("Chamado não encontrado"));
         Usuario usuario = buscarUsuarioDoSuporte(usuarioId);
+        acesso.exigirLeitura(chamado, usuario);
 
         if (chamado.getStatus() == StatusChamado.RESOLVIDO || chamado.getStatus().finalizado()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Chamado já encerrado");
@@ -263,7 +274,7 @@ public class ChamadoService {
         if (!chamado.possuiTecnico(usuario.getId())) {
             String anterior = chamado.getResponsavel() != null ? chamado.getResponsavel().getNome() : null;
             chamado.adicionarTecnico(usuario);
-            registrarHistorico(chamado, usuario, anterior, "Técnico adicionado: " + usuario.getNome());
+            registrarHistorico(chamado, usuario, "tecnicos", anterior, "Técnico adicionado: " + usuario.getNome());
         }
 
         if (chamado.getStatus() == StatusChamado.ABERTO) {
@@ -303,7 +314,7 @@ public class ChamadoService {
             }
             if (responsavel == null) {
                 chamado.adicionarTecnico(usuario);
-                registrarHistorico(chamado, usuario, null, usuario.getNome());
+                registrarHistorico(chamado, usuario, "responsavel", null, usuario.getNome());
             }
         }
         String motivo = null;
@@ -325,6 +336,7 @@ public class ChamadoService {
         Chamado chamado = chamadoRepository.findParaAvaliacao(chamadoId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Chamado não encontrado"));
         Usuario usuario = buscarUsuarioDoSuporte(usuarioId);
+        acesso.exigirLeitura(chamado, usuario);
 
         if (!chamado.possuiTecnico(usuarioId) && usuario.getPerfil() != PerfilUsuario.ADMIN) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Somente técnicos do chamado podem alterar a prioridade");
@@ -341,15 +353,15 @@ public class ChamadoService {
 
         if (anterior == nova) return toResponse(chamado);
 
+        var prazosAnteriores = AuditoriaService.valores("prazoPrimeiraResposta", chamado.getPrazoPrimeiraResposta(), "prazoResolucao", chamado.getPrazoResolucao());
         chamado.setPrioridade(nova);
         classificacaoIaRepository.findByChamadoId(chamadoId).ifPresent(ia -> ia.setPrioridadeFinal(nova));
-        if (nova.minutosResolucao() != null && chamado.getAbertoEm() != null) {
-            chamado.setPrazoResolucao(chamado.getAbertoEm().plusMinutes(nova.minutosResolucao()).plus(chamado.duracaoPausasEncerradas()));
-        } else {
-            chamado.setPrazoResolucao(null);
-        }
+        politicaSla.recalcularPrazos(chamado);
 
-        registrarHistorico(chamado, usuario, anterior != null ? anterior.name() : null, nova.name());
+        auditoria.registrar(chamado.getEmpresa().getId(), usuario, "PRAZOS_ALTERADOS", "CHAMADO", chamado.getProtocolo(), prazosAnteriores,
+                AuditoriaService.valores("prazoPrimeiraResposta", chamado.getPrazoPrimeiraResposta(), "prazoResolucao", chamado.getPrazoResolucao()));
+
+        registrarHistorico(chamado, usuario, "prioridade", anterior != null ? anterior.name() : null, nova.name());
         chamadoRepository.save(chamado);
         String alteracaoPrioridade = "Alteração: " + (anterior != null ? anterior.descricaoFormatada() : "Não definida") + " -> " + nova.descricaoFormatada();
         String prazoPrio = chamado.getPrazoResolucao() != null ? "Novo prazo estimado: " + chamado.getPrazoResolucao().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")) : null;
@@ -398,7 +410,7 @@ public class ChamadoService {
         chamado.setCategoriaPersonalizada(personalizada);
         final var categoriaFinal = nova;
         classificacaoIaRepository.findByChamadoId(chamadoId).ifPresent(ia -> ia.setCategoriaFinal(categoriaFinal));
-        registrarHistorico(chamado, usuario, valorAnterior, "CATEGORIA:" + (outra ? personalizada : nova.name()));
+        registrarHistorico(chamado, usuario, "categoria", valorAnterior, "CATEGORIA:" + (outra ? personalizada : nova.name()));
         chamadoRepository.save(chamado);
         return toResponse(chamado);
     }
@@ -421,7 +433,7 @@ public class ChamadoService {
                 .notaAvaliacao(dto.notaAvaliacao())
                 .comentarioAvaliacao(dto.comentarioAvaliacao())
                 .avaliadoEm(LocalDateTime.now()).build());
-        registrarHistorico(chamado, usuarioAutenticado, null, dto.notaAvaliacao().toString());
+        registrarHistorico(chamado, usuarioAutenticado, "avaliacao", null, dto.notaAvaliacao().toString());
         if (chamado.getStatus() == StatusChamado.RESOLVIDO) {
             mudarStatus(chamado, usuarioAutenticado, StatusChamado.FECHADO);
         }
@@ -451,13 +463,13 @@ public class ChamadoService {
                 .solicitante(solicitante)
                 .build());
 
-        registrarHistorico(chamado, solicitante, null, chamado.getStatus().name());
+        registrarHistorico(chamado, solicitante, "criacao", null, chamado.getStatus().name());
         notificacoes.emitir(solicitante, null, chamado, "ABERTURA", "Chamado registrado", chamado.getDescricao(), solicitante.getNome(), null);
         return chamado.getId();
     }
 
     private static String gerarProtocolo() {
-        var protocolo = new StringBuilder("LAB");
+        var protocolo = new StringBuilder("COB");
         for (int grupo = 0; grupo < 3; grupo++) {
             protocolo.append('-');
             for (int i = 0; i < 4; i++) {
@@ -474,8 +486,11 @@ public class ChamadoService {
         }
     }
 
-    private ChamadoResponse aplicarClassificacao(Long chamadoId, Optional<ClassificacaoIaResultadoReponse> ia) {
+    private ChamadoResponse aplicarClassificacao(Long chamadoId, Optional<ClassificacaoIaResultadoReponse> ia,
+                                               ContextoTriagemEmpresa contexto) {
         Chamado chamado = chamadoRepository.findParaAvaliacao(chamadoId).orElseThrow();
+        if (!chamado.getEmpresa().getId().equals(contexto.empresaId()))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Empresa do chamado alterada durante a triagem");
         if (chamado.getStatus().finalizado()) return toResponse(chamado);
 
         if (chamado.getStatus() == StatusChamado.ABERTO && ia.isPresent() && ia.get().foraDoEscopo()
@@ -491,10 +506,15 @@ public class ChamadoService {
             chamado.setPrazoPrimeiraResposta(null);
             chamado.setPrazoResolucao(null);
             classificacaoIaRepository.save(ClassificacaoIa.builder().chamado(chamado)
-                    .justificativa(resultado.justificativa()).modelo(modeloIa).build());
+                    .justificativa(resultado.justificativa()).modelo(modeloIa)
+                    .versaoPrompt(ClassificadorIaService.VERSAO_PROMPT)
+                    .versaoContextoEmpresa(contexto.versao()).resumoContextoEmpresa(contexto.resumo()).build());
             historicoRepository.save(HistoricoChamado.builder().chamado(chamado).usuario(null)
                     .valorAnterior(StatusChamado.ABERTO.codigo()).valorNovo(StatusChamado.CANCELADO.codigo())
                     .observacao(motivo).build());
+            auditoria.chamado(chamado, null, "CANCELAMENTO_IA", "status",
+                    StatusChamado.ABERTO.name(), StatusChamado.CANCELADO.name());
+            auditoria.chamado(chamado, null, "CANCELAMENTO_IA", "motivoCancelamento", null, motivo);
             notificacoes.emitir(chamado.getSolicitante(), null, chamado, "STATUS",
                     "Chamado cancelado pela triagem", motivo);
             return toResponse(chamado);
@@ -504,19 +524,12 @@ public class ChamadoService {
         Prioridade prioridade = ia.map(ClassificacaoIaResultadoReponse::prioridade).filter(java.util.Objects::nonNull).orElse(null);
         CategoriaChamado categoria = ia.map(ClassificacaoIaResultadoReponse::categoria).filter(java.util.Objects::nonNull).orElse(null);
 
+        auditoria.chamado(chamado, null, "TRIAGEM_IA", "prioridade", chamado.getPrioridade(), prioridade);
+        auditoria.chamado(chamado, null, "TRIAGEM_IA", "categoria", chamado.getCategoria(), categoria);
         chamado.setPrioridade(prioridade);
         chamado.setCategoria(categoria);
 
-        chamado.setPrazoPrimeiraResposta(null);
-        chamado.setPrazoResolucao(null);
-        if (prioridade != null && prioridade.minutosResolucao() != null) {
-            // A regra vigente prevalece sobre políticas antigas já existentes no banco.
-            chamado.setPrazoResolucao(chamado.getAbertoEm().plusMinutes(prioridade.minutosResolucao()));
-            politicaSlaRepository.findByPrioridade(prioridade).ifPresentOrElse(
-                    p -> chamado.setPrazoPrimeiraResposta(chamado.getAbertoEm().plusMinutes(p.getMinutosPrimeiraResposta())),
-                    () -> chamado.setPrazoPrimeiraResposta(chamado.getAbertoEm().plusMinutes(120))
-            );
-        }
+        politicaSla.recalcularPrazos(chamado);
         try {
             atribuirAutomaticamente(chamado);
         } catch (Exception e) {
@@ -532,17 +545,15 @@ public class ChamadoService {
                 .justificativa(r.justificativa() != null && !r.justificativa().isBlank()
                         ? r.justificativa() : "Classificação automática padrão.")
                 .modelo(modeloIa)
+                .versaoPrompt(ClassificadorIaService.VERSAO_PROMPT)
+                .versaoContextoEmpresa(contexto.versao()).resumoContextoEmpresa(contexto.resumo())
                 .tituloGeradoIa(r.tituloGeradoIa())
                 .sintomaObservadoIa(r.resumoTecnicoIa()==null?null:r.resumoTecnicoIa().sintomaObservado())
                 .impactoOperacionalIa(r.resumoTecnicoIa()==null?null:r.resumoTecnicoIa().impactoOperacional())
-                .slaMetaMinutos(prioridade == null ? null : prioridade.minutosResolucao())
+                .slaMetaMinutos(politicaSla.resolver(chamado.getEmpresa().getId(), prioridade).minutosResolucao())
                 .build()));
 
-        try {
-            registrarHistorico(chamado, null, null, prioridade == null ? "Prioridade aguardando análise" : prioridade.name());
-        } catch (Exception e) {
-            log.error("Falha ao registrar histórico do chamado {}: {}", chamado.getProtocolo(), e.getMessage());
-        }
+        registrarHistorico(chamado, null, "triagem", null, prioridade == null ? "Prioridade aguardando análise" : prioridade.name());
         // A triagem classifica; o chamado permanece aberto ate o suporte assumir.
         return toResponse(chamado);
     }
@@ -550,17 +561,13 @@ public class ChamadoService {
     private void atribuirAutomaticamente(Chamado chamado) {
         if (chamado.getResponsavel() != null) return;
         var encerrados = List.of(StatusChamado.RESOLVIDO, StatusChamado.FECHADO, StatusChamado.CANCELADO);
-        usuarioRepository.buscarSuportesParaDistribuicao().stream()
+        usuarioRepository.buscarSuportesParaDistribuicao(chamado.getEmpresa().getId()).stream()
                 .min(java.util.Comparator.<Usuario>comparingLong(u ->
-                                chamadoRepository.countByResponsavelIdAndStatusNotIn(u.getId(), encerrados))
+                                chamadoRepository.countByResponsavelIdAndStatusNotIn(u.getId(), chamado.getEmpresa().getId(), encerrados))
                         .thenComparing(Usuario::getId))
                 .ifPresent(suporte -> {
                     chamado.setResponsavel(suporte);
-                    try {
-                        registrarHistorico(chamado, null, null, "ATRIBUICAO_AUTOMATICA:" + suporte.getId());
-                    } catch (Exception e) {
-                        log.error("Falha ao registrar histórico de atribuição automática: {}", e.getMessage());
-                    }
+                    registrarHistorico(chamado, null, "responsavel", null, "ATRIBUICAO_AUTOMATICA:" + suporte.getId());
                     try {
                         String detalheAuto = "Você foi selecionado para este atendimento. Confira o relato e inicie a análise quando estiver pronto.";
                         String prazoAuto = chamado.getPrazoResolucao() != null ? "Prazo estimado de resolução: " + chamado.getPrazoResolucao().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")) : null;
@@ -581,6 +588,8 @@ public class ChamadoService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Transição de status não permitida");
         }
         StatusChamado anterior = chamado.getStatus();
+        var antesSla = AuditoriaService.valores("prazoPrimeiraResposta", chamado.getPrazoPrimeiraResposta(),
+                "prazoResolucao", chamado.getPrazoResolucao(), "prioridade", chamado.getPrioridade(), "categoria", chamado.getCategoria());
         sla.aoAlterarStatus(chamado, usuario, novo);
         chamado.setStatus(novo);
 
@@ -591,6 +600,11 @@ public class ChamadoService {
         }
         historicoRepository.save(HistoricoChamado.builder().chamado(chamado).usuario(usuario)
                 .valorAnterior(anterior.codigo()).valorNovo(novo.codigo()).observacao(observacao).build());
+        auditoria.chamado(chamado, usuario, "STATUS_ALTERADO", "status", anterior.name(), novo.name());
+        auditoria.registrar(chamado.getEmpresa().getId(), usuario, "PRAZOS_CLASSIFICACAO_ALTERADOS", "CHAMADO", chamado.getProtocolo(), antesSla,
+                AuditoriaService.valores("prazoPrimeiraResposta", chamado.getPrazoPrimeiraResposta(),
+                        "prazoResolucao", chamado.getPrazoResolucao(), "prioridade", chamado.getPrioridade(), "categoria", chamado.getCategoria()));
+        if (observacao != null) auditoria.chamado(chamado, usuario, "CANCELAMENTO", "motivoCancelamento", null, observacao);
         String alteracao = "Alteração: " + anterior.descricaoFormatada() + " -> " + novo.descricaoFormatada();
         String prazo = chamado.getPrazoResolucao() != null ? "Prazo estimado de resolução: " + chamado.getPrazoResolucao().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")) : null;
         String autorNome = usuario != null ? usuario.getNome() : "Sistema Cobyte";
@@ -616,9 +630,9 @@ public class ChamadoService {
     private Usuario buscarUsuarioDoSuporte(Long usuarioId) {
         Usuario usuario = buscarUsuario(usuarioId);
         acesso.exigirEmpresaVinculada(usuario);
-        if (!acesso.ehSuporte(usuario)) {
+        if (usuario.getPerfil() != PerfilUsuario.SUPORTE) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Somente SUPORTE ou ADMIN podem executar esta ação");
+                    "Somente SUPORTE pode executar esta ação");
         }
         return usuario;
     }
@@ -634,7 +648,8 @@ public class ChamadoService {
                 classificacaoIaRepository.findByChamadoId(chamado.getId()).orElse(null), false);
     }
 
-    private void registrarHistorico(Chamado chamado, Usuario usuario, String anterior, String novo) {
+    private void registrarHistorico(Chamado chamado, Usuario usuario, String campo, String anterior, String novo) {
+        auditoria.chamado(chamado, usuario, "CHAMADO_ALTERADO", campo, anterior, novo);
         historicoRepository.save(HistoricoChamado.builder()
                 .chamado(chamado)
                 .usuario(usuario)

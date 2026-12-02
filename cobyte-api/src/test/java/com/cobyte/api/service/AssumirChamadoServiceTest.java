@@ -23,6 +23,7 @@ class AssumirChamadoServiceTest {
     @Mock AcessoChamadoService acesso;
     @Mock SlaChamadoService sla;
     @Mock NotificacaoService notificacoes;
+    @Mock AuditoriaService auditoria;
     @InjectMocks ChamadoService service;
     Chamado chamado;
     Usuario primeiro;
@@ -40,7 +41,6 @@ class AssumirChamadoServiceTest {
     }
 
     @Test void segundoTecnicoEntraSemRemoverOPrimeiro() {
-        when(acesso.ehSuporte(segundo)).thenReturn(true);
         var resposta = service.assumir(10L, 2L);
         assertSame(primeiro, chamado.getResponsavel());
         assertEquals(java.util.List.of(1L, 2L), resposta.tecnicos().stream().map(t -> t.id()).toList());
@@ -49,7 +49,6 @@ class AssumirChamadoServiceTest {
     }
 
     @Test void repetirNaoDuplicaTecnicoOuHistorico() {
-        when(acesso.ehSuporte(segundo)).thenReturn(true);
         service.assumir(10L, 2L);
         service.assumir(10L, 2L);
         assertEquals(2, chamado.getTecnicos().size());
@@ -57,7 +56,6 @@ class AssumirChamadoServiceTest {
     }
 
     @Test void primeiroAtendimentoPassaParaAnalise() {
-        when(acesso.ehSuporte(segundo)).thenReturn(true);
         chamado.setResponsavel(null);
         chamado.setStatus(StatusChamado.ABERTO);
         service.assumir(10L, 2L);
@@ -66,7 +64,6 @@ class AssumirChamadoServiceTest {
     }
 
     @Test void tecnicoPreAtribuidoTambemIniciaAnalise() {
-        when(acesso.ehSuporte(segundo)).thenReturn(true);
         chamado.setResponsavel(segundo);
         chamado.setStatus(StatusChamado.ABERTO);
         service.assumir(10L, 2L);
@@ -79,8 +76,15 @@ class AssumirChamadoServiceTest {
         assertTrue(chamado.getTecnicos().isEmpty());
     }
 
+    @Test void adminNaoPodeAssumirMesmoNaMesmaEmpresa() {
+        segundo.setPerfil(PerfilUsuario.ADMIN);
+        assertEquals(403, assertThrows(ResponseStatusException.class,
+                () -> service.assumir(10L, 2L)).getStatusCode().value());
+        assertTrue(chamado.getTecnicos().isEmpty());
+        verifyNoInteractions(historicos);
+    }
+
     @Test void encerradoNaoAceitaTecnico() {
-        when(acesso.ehSuporte(segundo)).thenReturn(true);
         for (var status : java.util.List.of(StatusChamado.RESOLVIDO, StatusChamado.FECHADO, StatusChamado.CANCELADO)) {
             chamado.setStatus(status);
             assertEquals(409, assertThrows(ResponseStatusException.class, () -> service.assumir(10L, 2L)).getStatusCode().value());

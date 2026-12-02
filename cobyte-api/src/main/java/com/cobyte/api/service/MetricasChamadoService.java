@@ -26,16 +26,18 @@ public class MetricasChamadoService {
     private final AcessoChamadoService acesso;
 
     public MetricasResumoResponse resumo(Long usuarioId) {
-        return resumir(escopo(usuarioId));
+        var u = escopo(usuarioId);
+        return resumir(acesso.ehSuporte(u) ? null : u.getId(), u.getEmpresa().getId());
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public DashboardResponse dashboard(Long usuarioId) {
-        Long solicitanteId = escopo(usuarioId);
-        var resumo = resumir(solicitanteId);
+        var u = escopo(usuarioId);
+        Long solicitanteId = acesso.ehSuporte(u) ? null : u.getId();
+        var resumo = resumir(solicitanteId, u.getEmpresa().getId());
         var contagens = new EnumMap<Prioridade, Long>(Prioridade.class);
         long semClassificacao = 0;
-        for (var item : chamadoRepository.contarPorPrioridade(solicitanteId)) {
+        for (var item : chamadoRepository.contarPorPrioridade(solicitanteId, u.getEmpresa().getId())) {
             if (item.getPrioridade() == null) {
                 semClassificacao = item.getQuantidade();
             } else {
@@ -48,14 +50,15 @@ public class MetricasChamadoService {
         return new DashboardResponse(resumo, porPrioridade, semClassificacao);
     }
 
-    private Long escopo(Long usuarioId) {
+    private com.cobyte.api.model.entity.Usuario escopo(Long usuarioId) {
         var usuario = usuarioRepository.findById(usuarioId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuário não encontrado"));
-        return acesso.ehSuporte(usuario) ? null : usuario.getId();
+        acesso.exigirEmpresaVinculada(usuario);
+        return usuario;
     }
 
-    private MetricasResumoResponse resumir(Long solicitanteId) {
-        var m = chamadoRepository.resumir(solicitanteId, LocalDateTime.now());
+    private MetricasResumoResponse resumir(Long solicitanteId, Long empresaId) {
+        var m = chamadoRepository.resumir(solicitanteId, empresaId, LocalDateTime.now());
         return new MetricasResumoResponse(m.getTotal(), m.getAbertos(), m.getEmAnalise(),
                 m.getEmAtendimento(), m.getAguardandoCliente(), m.getResolvidos(), m.getFechados(),
                 m.getResolvidosForaDoPrazo(), m.getIncidentesCriticos(), m.getSlasEmRisco());
