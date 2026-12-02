@@ -45,7 +45,7 @@ test('consulta exige CNPJ completo e normaliza apenas a formatacao aceita pela A
   }
 });
 
-test('admin da empresa nao abre detalhes por nenhuma rota ou retorno de login', () => {
+test('admin recusa detalhes sem UUID e rotas operacionais fora da consulta administrativa', () => {
   for (const caminho of ['/chamados/id-publico', '/chamado/id-publico', '/dashboard/id-publico',
     '/todos-chamados/id-publico', '/meus-chamados/id-publico', '/historico/id-publico',
     '/chamados-empresa/id-publico']) {
