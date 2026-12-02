@@ -3,6 +3,8 @@ import AvaliacaoAtendimento from '../components/ticket/AvaliacaoAtendimento';
 import AvatarUsuario from '../components/layout/AvatarUsuario';
 import ChamadoBadge from '../components/ticket/ChamadoBadge';
 import PreviaAnexo from '../components/ticket/PreviaAnexo';
+import ModalResolucao from '../components/ticket/ModalResolucao';
+import SecaoResolucoes from '../components/ticket/SecaoResolucoes';
 import { useState, useEffect, useRef } from 'react';
 import { criarControleDetalheChamado } from '../utils/controleDetalheChamado';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -273,9 +275,10 @@ function SecaoAnexos({ anexos }) {
 
 function SecaoConversa({ chamado, onNovaMensagem, onReabrir, reabrindo }) {
   const { usuario } = useAutenticacao();
+  const somenteLeitura = usuario?.perfil === 'ADMIN';
   const clienteLogado = usuario?.perfil === 'CLIENTE' || usuario?.role === 'client';
   const solicitanteId = chamado.solicitanteId ?? chamado.ownerId ?? chamado.solicitante?.id;
-  const suporteSemParticipacao = ['SUPORTE', 'ADMIN'].includes(usuario?.perfil)
+  const suporteSemParticipacao = usuario?.perfil === 'SUPORTE'
     && !(chamado.tecnicos || []).some(tecnico => String(tecnico.id) === String(usuario.id))
     && String(chamado.responsavelId ?? chamado.responsavel?.id ?? '') !== String(usuario.id);
   const descricaoPropria = solicitanteId != null && usuario?.id != null
@@ -288,7 +291,7 @@ function SecaoConversa({ chamado, onNovaMensagem, onReabrir, reabrindo }) {
 
   const [texto, setTexto] = useState('');
   const [notaInterna, setNotaInterna] = useState(false);
-  const podeEnviarNotaInterna = ['SUPORTE', 'ADMIN'].includes(usuario?.perfil);
+  const podeEnviarNotaInterna = usuario?.perfil === 'SUPORTE';
   const [enviando, setEnviando] = useState(false);
   const [erroEnvio, setErroEnvio] = useState('');
   const [erroLeitura, setErroLeitura] = useState('');
@@ -296,7 +299,7 @@ function SecaoConversa({ chamado, onNovaMensagem, onReabrir, reabrindo }) {
   const fimConversaRef = useRef(null);
 
   useEffect(() => {
-    if (!chamado.id || !ultimaMensagemCarregada) return;
+    if (somenteLeitura || !chamado.id || !ultimaMensagemCarregada) return;
     let ativo = true;
     let emCurso = false;
     let confirmada = false;
@@ -320,7 +323,7 @@ function SecaoConversa({ chamado, onNovaMensagem, onReabrir, reabrindo }) {
       window.removeEventListener('focus', confirmarLeitura);
       document.removeEventListener('visibilitychange', confirmarLeitura);
     };
-  }, [chamado.id, ultimaMensagemCarregada]);
+  }, [chamado.id, ultimaMensagemCarregada, somenteLeitura]);
 
   const chamadoEncerrado = chamado?.status === 'Resolvido' || chamado?.status === 'Fechado' || chamado?.status === 'Cancelado'
     || chamado?.statusRaw === 'RESOLVIDO' || chamado?.statusRaw === 'FECHADO' || chamado?.statusRaw === 'CANCELADO';
@@ -337,7 +340,7 @@ function SecaoConversa({ chamado, onNovaMensagem, onReabrir, reabrindo }) {
 
   async function handleEnviar(evento) {
     if (evento) evento.preventDefault();
-    if (enviando || !texto.trim()) return;
+    if (somenteLeitura || enviando || !texto.trim()) return;
 
     if (suporteSemParticipacao) {
       setErroEnvio('Participe do atendimento antes de enviar mensagens neste chamado.');
@@ -413,7 +416,7 @@ function SecaoConversa({ chamado, onNovaMensagem, onReabrir, reabrindo }) {
               fotoPerfil: autorId ? '/api/usuarios/' + autorId + '/foto' : null,
             }} />
             <div className={`history-message-card ${msg.visivelApenasSuporte ? 'mensagem-interna' : ''}`}>
-              {msg.visivelApenasSuporte && <span className="nota-interna-identificacao"><LockKeyhole size={13} aria-hidden="true" /> Nota interna · somente suporte</span>}
+              {msg.visivelApenasSuporte && <span className="nota-interna-identificacao"><LockKeyhole size={13} aria-hidden="true" /> Nota interna · equipe e administrador</span>}
               <header className="message-header">
                 <strong>{propria ? 'Você' : nome} <span>· {perfil}</span></strong>
                 <time dateTime={data || undefined}>{formatarDataHoraMensagem(data)}</time>
@@ -428,7 +431,9 @@ function SecaoConversa({ chamado, onNovaMensagem, onReabrir, reabrindo }) {
         <p className="mensagem-erro-conversa" role="alert">{erroEnvio}</p>
       )}
 
-      {suporteSemParticipacao && !chamadoEncerrado ? (
+      {somenteLeitura ? <div className="history-message-composer-encerrado" role="status">
+        <p>Consulta administrativa somente leitura. Mensagens e notas internas são exibidas para auditoria.</p>
+      </div> : suporteSemParticipacao && !chamadoEncerrado ? (
         <div className="history-message-composer-encerrado" role="status">
           <p>Você pode ler a conversa. Para enviar mensagens, clique em Participar do atendimento.</p>
         </div>
@@ -507,6 +512,7 @@ function DetalhesEmAtendimento({
   const [cancelamentoAberto, setCancelamentoAberto] = useState(false);
   const [motivoCancelamento, setMotivoCancelamento] = useState('');
   const [salvandoStatus, setSalvandoStatus] = useState(false);
+  const [resolucaoAberta, setResolucaoAberta] = useState(false);
 
   const prioridadeRecebida = String(chamado?.prioridade || chamado?.priority || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
   const prioridadeNormalizada = ['MELHORIA', 'BAIXA', 'MEDIA', 'ALTA', 'CRITICA'].includes(prioridadeRecebida) ? prioridadeRecebida : '';
@@ -535,7 +541,7 @@ function DetalhesEmAtendimento({
         chamado={chamado}
         aoVoltar={aoVoltar}
         onNovaMensagem={onNovaMensagem}
-        onReabrir={usuario?.perfil === 'CLIENTE' || usuario?.perfil === 'ADMIN' || jaParticipa ? onReabrir : undefined}
+        onReabrir={usuario?.perfil === 'CLIENTE' || (ehSuporte && jaParticipa) ? onReabrir : undefined}
         reabrindo={reabrindo}
         onChamadoAtualizado={onChamadoAtualizado}
       />
@@ -546,7 +552,12 @@ function DetalhesEmAtendimento({
   const descricao = chamado.descricao || chamado.description || 'Sem descrição informada.';
 
   const handleConfirmarStatus = async (destino = statusSelecionado) => {
+    if (usuario?.perfil === 'ADMIN') return;
     if (!destino || destino === codigoAtual || salvandoStatus) return;
+    if (destino === 'RESOLVIDO') {
+      if (podeAlterarStatus) setResolucaoAberta(true);
+      return;
+    }
     if (destino === 'CANCELADO' && motivoCancelamento.trim().length < 10) return;
     if (!classificacaoCompleta && !['EM_ANALISE', 'CANCELADO'].includes(destino)) {
       setFeedbackAtendimento({ tipo: 'erro', texto: 'Defina e salve a categoria e a prioridade antes de avançar o chamado.' });
@@ -609,6 +620,8 @@ function DetalhesEmAtendimento({
 
   return (
     <div className="history-page-shell">
+      {resolucaoAberta && <ModalResolucao chamadoId={chamado.id} onFechar={() => setResolucaoAberta(false)}
+        onSalvo={atualizado => { setResolucaoAberta(false); onChamadoAtualizado?.(atualizado); }} />}
       <button type="button" className="ticket-back-link" onClick={aoVoltar}>
         <ArrowLeft size={14} aria-hidden="true" /> Voltar à tela anterior
       </button>
@@ -646,7 +659,9 @@ function DetalhesEmAtendimento({
               onReabrir={onReabrir}
               reabrindo={reabrindo}
             />
-            <SecaoAnexos anexos={chamado.anexos} />
+            <SecaoAnexos anexos={(chamado.anexos || []).filter(a => !a.resolucaoId)} />
+            <SecaoResolucoes chamadoId={chamado.id} revisao={chamado.resolvidoEm}
+              renderAnexos={anexos => <SecaoAnexos anexos={anexos} />} />
           </section>
 
           <aside className="history-sidebar">
@@ -735,7 +750,7 @@ function DetalhesEmAtendimento({
                           onClick={() => handleConfirmarStatus()}
                           disabled={salvandoStatus || salvandoPrioridade || salvandoCategoria || !statusSelecionado || statusSelecionado === codigoAtual || (!classificacaoCompleta && !['EM_ANALISE', 'CANCELADO'].includes(statusSelecionado))}
                         >
-                          {salvandoStatus ? 'Salvando...' : 'Confirmar Status'}
+                          {salvandoStatus ? 'Salvando...' : statusSelecionado === 'RESOLVIDO' ? 'Comprovar resolução' : 'Confirmar Status'}
                         </button>
                       </div>
                     )}
@@ -891,7 +906,9 @@ function DetalhesEncerrados({ chamado, aoVoltar, onNovaMensagem, onReabrir, reab
               onReabrir={onReabrir}
               reabrindo={reabrindo}
             />
-            <SecaoAnexos anexos={chamado.anexos} />
+            <SecaoAnexos anexos={(chamado.anexos || []).filter(a => !a.resolucaoId)} />
+            <SecaoResolucoes chamadoId={chamado.id} revisao={chamado.resolvidoEm}
+              renderAnexos={anexos => <SecaoAnexos anexos={anexos} />} />
 
 
           </section>
@@ -1000,8 +1017,8 @@ export default function DetalhesChamado() {
   }, [codigo, tentativa, chave]);
 
   const origem = caminho.split('/')[1];
-  const destino = ['dashboard', 'chamados', 'chamados-empresa', 'meus-chamados', 'historico'].includes(origem)
-    ? '/' + origem : '/chamados';
+  const destino = usuario?.perfil === 'ADMIN' ? '/admin/chamados'
+    : ['dashboard', 'chamados', 'chamados-empresa', 'meus-chamados', 'historico'].includes(origem) ? '/' + origem : '/chamados';
   const voltar = () => {
     // Retorna à tela realmente visitada antes do detalhe, inclusive dashboard e notificações.
     // Links diretos e novas abas não possuem uma página anterior dentro da aplicação.
@@ -1056,6 +1073,7 @@ export default function DetalhesChamado() {
   };
 
   const handleReabrir = async () => {
+    if (usuario?.perfil === 'ADMIN') return;
     if (!codigo || reabrindo) return;
     setReabrindo(true);
     try {
@@ -1070,15 +1088,16 @@ export default function DetalhesChamado() {
 
   // RBAC no front-end
   const ehSuporte =
-    usuario?.role === 'support' ||
-    usuario?.perfil === 'SUPORTE' ||
-    usuario?.perfil === 'ADMIN';
+    usuario?.perfil === 'SUPORTE' || (!usuario?.perfil && usuario?.role === 'support');
 
   // A API valida a empresa e o perfil antes de retornar o chamado.
   const chamadoVisivel = chamado;
 
   return (
     <div className="detalhes-chamado-page">
+      {usuario?.perfil === 'ADMIN' && <div className="auditoria-somente-leitura" role="status">
+        Modo de auditoria · Você pode consultar o atendimento completo, incluindo notas internas e evidências. Alterações operacionais estão bloqueadas.
+      </div>}
       {error && <EstadoConteudo tipo="erro" mensagem={error} onTentar={() => setTentativa(v => v + 1)} />}
       {!loading && chamado?.avisosCarregamento?.length > 0 && <EstadoConteudo tipo="erro"
         mensagem={chamado.avisosCarregamento.join(' ')} onTentar={() => setTentativa(v => v + 1)} />}
@@ -1091,7 +1110,7 @@ export default function DetalhesChamado() {
           aoVoltar={voltar}
           ehSuporte={ehSuporte}
           onNovaMensagem={handleNovaMensagem}
-          onReabrir={handleReabrir}
+          onReabrir={usuario?.perfil === 'ADMIN' ? undefined : handleReabrir}
           reabrindo={reabrindo}
           onChamadoAtualizado={aplicarAlteracao}
         />

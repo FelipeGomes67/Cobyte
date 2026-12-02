@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Star, Users } from 'lucide-react';
 import { useAutenticacao } from '../hooks/useAuth';
 import { useConsultaGestao } from '../hooks/useConsultaGestao';
@@ -40,7 +41,7 @@ export default function QualidadeAtendimento() {
     </form>
     <ListaGestao estado={avaliacoes} page={filtros.page} onPage={p => setFiltros(f => ({ ...f, page: p }))} nome="Avaliações">
       <div className="gestao-registros">{avaliacoes.dados?.content.map(a => <article className="gestao-avaliacao" key={a.chamadoId}>
-        <div className="gestao-tecnico-topo"><div><span className="gestao-protocolo">{a.protocolo}</span><h3>{a.titulo}</h3></div>
+        <div className="gestao-tecnico-topo"><div><Link className="gestao-protocolo" to={'/admin/chamados/' + encodeURIComponent(a.chamadoId)}>{a.protocolo}</Link><h3>{a.titulo}</h3></div>
           <span className="gestao-nota" aria-label={'Nota ' + a.nota + ' de 5'}><Star size={18} aria-hidden="true" />{a.nota} / 5</span></div>
         <p className="gestao-comentario">{a.comentario || 'Sem comentário.'}</p>
         <div className="gestao-metadados"><span>Cliente: {a.solicitante}</span><span>Equipe: {a.tecnicos.map(t => t.nome).join(', ') || 'Sem técnico atribuído'}</span><time dateTime={a.avaliadoEm}>{dataGestao(a.avaliadoEm)}</time></div>

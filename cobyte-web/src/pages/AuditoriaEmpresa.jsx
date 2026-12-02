@@ -8,6 +8,7 @@ import '../css/GestaoAtendimento.css';
 
 const tipos = { CHAMADO: 'Chamados', USUARIO: 'Usuários', SLA: 'Políticas de SLA', DIRETRIZES_IA: 'Diretrizes da IA', ASSISTENTE_IA: 'Assistente da empresa' };
 const acoes = {
+  RESOLUCAO_REGISTRADA: 'Evidência de resolução registrada',
   USUARIO_CRIADO: 'Usuário criado', CADASTRO_SOLICITADO: 'Cadastro solicitado', USUARIO_APROVADO: 'Usuário aprovado',
   ACESSO_LIBERADO: 'Acesso liberado', ACESSO_BLOQUEADO: 'Acesso bloqueado', PERFIL_ALTERADO: 'Perfil alterado',
   CHAMADO_ALTERADO: 'Chamado alterado', STATUS_ALTERADO: 'Status alterado', MENSAGEM_CRIADA: 'Mensagem registrada',

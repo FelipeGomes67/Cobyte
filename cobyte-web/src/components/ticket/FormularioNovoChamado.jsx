@@ -6,9 +6,9 @@ import { criarChamadoApi } from '../../services/ticketService';
 import { useToast } from '../../hooks/useToast';
 import { registrarChamadoEConfirmar } from '../../utils/confirmacaoCriacaoChamado';
 import ProgressoCriacaoChamado from './ProgressoCriacaoChamado';
+import SeletorEvidencias from './SeletorEvidencias';
 import '../../css/FormularioNovoChamado.css';
 
-const MAX_ARQUIVO_BYTES = 10 * 1024 * 1024; // 10 MB individual
 const MAX_TOTAL_BYTES = 10 * 1024 * 1024; // 10 MB total (arquivos + áudio)
 
 export default function FormularioNovoChamado({ modoInicial = 'texto' }) {
@@ -32,16 +32,12 @@ export default function FormularioNovoChamado({ modoInicial = 'texto' }) {
   const [tempo, setTempo] = useState(0);
   const [transcrevendo, setTranscrevendo] = useState(false);
   const [enviando, setEnviando] = useState(false);
-  const [arrastando, setArrastando] = useState(false);
   const [erroAudio, setErroAudio] = useState('');
   const [erroGeral, setErroGeral] = useState('');
 
   const mediaRecorderRef = useRef(null);
   const audioChunksRef = useRef([]);
   const audioPlayerRef = useRef(null);
-  const fileInputRef = useRef(null);
-  const cameraInputRef = useRef(null);
-  const galeriaInputRef = useRef(null);
   const audioFileInputRef = useRef(null);
 
   useEffect(() => {
@@ -236,7 +232,7 @@ export default function FormularioNovoChamado({ modoInicial = 'texto' }) {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (file.size > MAX_ARQUIVO_BYTES) {
+    if (file.size > MAX_TOTAL_BYTES) {
       setErroAudio('O arquivo de áudio excede o limite máximo de 10 MB.');
       e.target.value = '';
       return;
@@ -262,58 +258,6 @@ export default function FormularioNovoChamado({ modoInicial = 'texto' }) {
       setTranscrevendo(false);
       e.target.value = '';
     }
-  };
-
-  const validarEAdicionarArquivos = (novosArquivos) => {
-    if (!novosArquivos || novosArquivos.length === 0) return;
-
-    // 1. Validação individual: cada arquivo até 10 MB
-    for (const f of novosArquivos) {
-      if (!/\.(png|jpe?g|webp|pdf)$/i.test(f.name)) {
-        setErroGeral('Formato não permitido. Use PNG, JPG, WEBP ou PDF.');
-        return;
-      }
-      if (f.size > MAX_ARQUIVO_BYTES) {
-        setErroGeral(`O arquivo "${f.name}" ultrapassa o limite individual de 10 MB.`);
-        return;
-      }
-    }
-
-    // 2. Validação total: soma total de arquivos + áudio até 10 MB
-    const tamanhoAudio = audioBlob?.size || 0;
-    const somaArquivosExistentes = arquivos.reduce((acc, f) => acc + (f.size || 0), 0);
-    const somanovo = novosArquivos.reduce((acc, f) => acc + (f.size || 0), 0);
-    const somaTotal = somaArquivosExistentes + somanovo + tamanhoAudio;
-
-    if (somaTotal > MAX_TOTAL_BYTES) {
-      setErroGeral('A soma total das evidências (arquivos + áudio) excede o limite máximo de 10 MB.');
-      return;
-    }
-
-    setArquivos((prev) => [...prev, ...novosArquivos]);
-    setErroGeral('');
-  };
-
-  const handleFileSelect = (e) => {
-    const selectedFiles = Array.from(e.target.files || []);
-    validarEAdicionarArquivos(selectedFiles);
-    e.target.value = '';
-  };
-
-  const handleDrop = (e) => {
-    e.preventDefault();
-    setArrastando(false);
-    if (enviando || transcrevendo) return;
-
-    const droppedFiles = Array.from(e.dataTransfer?.files || []);
-    validarEAdicionarArquivos(droppedFiles);
-  };
-
-  const formatFileSize = (bytes) => {
-    if (!bytes && bytes !== 0) return '0 KB';
-    if (bytes < 1024) return '< 1 KB';
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   };
 
   const submit = async (e) => {
@@ -532,105 +476,8 @@ export default function FormularioNovoChamado({ modoInicial = 'texto' }) {
           </section>
         )}
 
-        <section>
-          <h3 className="titulo-anexos">Anexos e evidências <span style={{ color: 'red' }}>*</span></h3>
-          <p className="subtexto-instrucao">Uma imagem ou documento ajuda a entender o problema. Limite de 10 MB total.</p>
-
-          <input
-            type="file"
-            ref={cameraInputRef}
-            accept="image/png,image/jpeg,image/webp"
-            capture="environment"
-            onChange={handleFileSelect}
-            disabled={desabilitarGeral}
-            style={{ display: 'none' }}
-          />
-          <input
-            type="file"
-            ref={galeriaInputRef}
-            accept="image/png,image/jpeg,image/webp"
-            multiple
-            onChange={handleFileSelect}
-            disabled={desabilitarGeral}
-            style={{ display: 'none' }}
-          />
-          <input
-            type="file"
-            ref={fileInputRef}
-            accept=".png,.jpg,.jpeg,.webp,.pdf"
-            onChange={handleFileSelect}
-            disabled={desabilitarGeral}
-            style={{ display: 'none' }}
-          />
-
-          <div
-            className={`dropzone-box ${arrastando ? 'arrastando' : ''} ${desabilitarGeral ? 'desabilitado' : ''}`}
-            onDragOver={(e) => {
-              e.preventDefault();
-              if (!desabilitarGeral) setArrastando(true);
-            }}
-            onDragLeave={() => setArrastando(false)}
-            onDrop={handleDrop}
-          >
-            <p className="dropzone-texto">
-              {arrastando ? 'Solte os arquivos aqui...' : 'Arraste e solte os seus arquivos aqui'}
-            </p>
-            <div className="botoes-upload-grupo">
-              <button
-                type="button"
-                className="btn-upload-opcao"
-                onClick={() => cameraInputRef.current?.click()}
-                disabled={desabilitarGeral}
-              >
-                <img src="/icons/Camera.svg" alt="Câmera" /> Tirar Foto
-              </button>
-              <button
-                type="button"
-                className="btn-upload-opcao"
-                onClick={() => galeriaInputRef.current?.click()}
-                disabled={desabilitarGeral}
-              >
-                <img src="/icons/Galeria.svg" alt="" /> Galeria
-              </button>
-              <button
-                type="button"
-                className="btn-upload-opcao"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={desabilitarGeral}
-              >
-                <img src="/icons/icone_clips.svg" alt="Anexo" /> Procurar Arquivo
-              </button>
-            </div>
-            <span className="dica-formatos">
-              PNG, JPG, WEBP ou PDF (máx. 10 MB cada e 10 MB no total)
-            </span>
-          </div>
-
-          {arquivos.length > 0 && (
-            <div className="lista-anexos-carregados">
-              {arquivos.map((f, i) => (
-                <div key={i} className="card-anexo-item">
-                  <div className="icone-anexo-box">
-                    <img src="/icons/file.svg" alt="Arquivo" />
-                  </div>
-                  <div className="info-anexo">
-                    <strong title={f.name}>{f.name}</strong> <small>{formatFileSize(f.size)}</small>
-                  </div>
-                  <button
-                    type="button"
-                    className="btn-remover-anexo"
-                    onClick={() => setArquivos(arquivos.filter((_, idx) => idx !== i))}
-                    disabled={desabilitarGeral}
-                    title={`Remover ${f.name}`}
-                    aria-label={`Remover ${f.name}`}
-                  >
-                    ✕
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
+        <SeletorEvidencias arquivos={arquivos} onAlterar={setArquivos} onErro={setErroGeral}
+          desabilitado={desabilitarGeral} bytesExtras={audioBlob?.size || 0} />
 
         {erroGeral && (
           <p className="subtexto-instrucao" style={{ color: '#dc2626', fontWeight: 600, margin: '0' }} role="alert">

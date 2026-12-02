@@ -1,5 +1,6 @@
 import api, { obterToken } from './api.js';
 import { prepararArquivoAudio } from './sttService.js';
+import { validarResolucao, validarPaginaResolucoes } from '../utils/evidenciasResolucao';
 
 export function gerarTituloDeDescricao(descricao) {
   if (!descricao) return 'Abertura de Chamado';
@@ -265,6 +266,7 @@ export function mapearAnexoApi(a, indice) {
     urlDownload,
     url: urlDownload,
     enviadoEm: a.enviadoEm || a.createdAt || null,
+    resolucaoId: a.resolucaoId ?? null,
   };
 }
 
@@ -481,6 +483,25 @@ export async function alterarStatus(id, novoStatus, motivoCancelamento) {
       { cause: error }
     );
   }
+}
+
+export async function resolverChamado(id, descricao, arquivos) {
+  const texto = validarResolucao(descricao, arquivos);
+  const form = new FormData();
+  form.append('resolucao', new Blob([JSON.stringify({ descricao: texto })], { type: 'application/json' }));
+  arquivos.forEach(a => form.append('arquivos', a));
+  const { data } = await api.post('/chamados/' + encodeURIComponent(id) + '/resolver', form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  if (data?.id !== id || data?.status !== 'RESOLVIDO')
+    throw new Error('A API não confirmou a resolução. Atualize os detalhes antes de tentar novamente.');
+  return mapearDetalheChamadoApi(data);
+}
+
+export async function listarResolucoesChamado(id, page, signal) {
+  const { data } = await api.get('/chamados/' + encodeURIComponent(id) + '/resolucoes', { params: { page }, signal });
+  const pagina = validarPaginaResolucoes(data);
+  return { ...pagina, content: pagina.content.map(r => ({ ...r, anexos: r.anexos.map(mapearAnexoApi) })) };
 }
 
 export async function alterarPrioridade(id, novaPrioridade) {

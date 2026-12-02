@@ -72,7 +72,7 @@ export default function ChamadosAdmin() {
     {error && <EstadoConteudo tipo="erro" mensagem={error} onTentar={() => setTentativa(v => v + 1)} />}
     {!loading && (!error || tickets.length > 0) && <TabelaChamados
       tickets={disponiveis}
-      query={busca} onSearch={setBusca} ocultarEmpresa todosStatus permitirDetalhes={false} vincularCodigo={false} tamanhoPagina={20}
+      query={busca} onSearch={setBusca} ocultarEmpresa todosStatus rotaBase="/admin/chamados" tamanhoPagina={20}
       titulo="Chamados para gerenciamento"
       selecao={{ ids: marcados.map(c => String(c.id)), onAlterar: setSelecionados, desabilitada: excluindo,
         onExcluir: () => setConfirmacao([...marcados]) }}

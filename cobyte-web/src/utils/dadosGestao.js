@@ -26,7 +26,8 @@ export function formatarDadosAuditoria(valor) {
   } catch { return valor; }
 }
 
-const campos = { nome: 'Nome', perfil: 'Perfil', acessoLiberado: 'Acesso liberado', status: 'Status', criacao: 'Criação',
+const campos = { resolucaoId: 'Identificador da resolução', descricaoSolucao: 'Descrição da solução', anexos: 'Arquivos',
+  nome: 'Nome', perfil: 'Perfil', acessoLiberado: 'Acesso liberado', status: 'Status', criacao: 'Criação',
   prioridade: 'Prioridade', categoria: 'Categoria', responsavel: 'Responsável', tecnicos: 'Técnicos', avaliacao: 'Nota',
   motivoCancelamento: 'Motivo do cancelamento', titulo: 'Título', idPublico: 'Identificador público',
   prazoPrimeiraResposta: 'Prazo da primeira resposta', prazoResolucao: 'Prazo de resolução', primeiraRespostaEm: 'Primeira resposta',

@@ -1,0 +1,20 @@
+.seletor-evidencias { min-width: 0; }
+.seletor-evidencias .titulo-anexos { margin: 0 0 8px; font-size: 17px; color: #17243e; }
+.seletor-evidencias .titulo-anexos span { color: #dc2626; }
+.seletor-evidencias .subtexto-instrucao { color: #64748b; font-size: 13px; line-height: 1.6; }
+.seletor-evidencias .dropzone-box { padding: 22px 16px; border: 2px dashed #cbd8ec; border-radius: 12px; background: #f8faff; text-align: center; }
+.seletor-evidencias .dropzone-box.arrastando { background: #edf4ff; border-color: #1558f5; }
+.seletor-evidencias .dropzone-box.desabilitado { opacity: .65; }
+.seletor-evidencias .dropzone-texto { margin: 0 0 16px; font-size: 14px; color: #526176; }
+.seletor-evidencias .botoes-upload-grupo { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.seletor-evidencias .btn-upload-opcao { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 14px; border: 1px solid #d6e1f2; border-radius: 8px; color: #17427d; background: #fff; font: inherit; font-size: 13px; cursor: pointer; }
+.seletor-evidencias .btn-upload-opcao img { width: 20px; height: 20px; }
+.seletor-evidencias .dica-formatos { display: block; margin-top: 14px; color: #64748b; font-size: 12px; }
+.seletor-evidencias .lista-anexos-carregados { display: grid; gap: 10px; padding: 0; margin: 14px 0 0; list-style: none; }
+.seletor-evidencias .card-anexo-item { display: flex; align-items: center; gap: 10px; min-width: 0; border: 1px solid #dce5f2; padding: 10px; border-radius: 10px; }
+.seletor-evidencias .icone-anexo-box img { width: 24px; height: 24px; }
+.seletor-evidencias .info-anexo { flex: 1; min-width: 0; }
+.seletor-evidencias .info-anexo strong { display: block; overflow-wrap: anywhere; font-size: 13px; }
+.seletor-evidencias .info-anexo small { display: block; margin-top: 4px; color: #64748b; }
+.seletor-evidencias .btn-remover-anexo { flex-shrink: 0; min-width: 44px; min-height: 44px; background: #fff; border: 0; color: #b91c1c; font-size: 24px; cursor: pointer; }
+@media (max-width: 540px) { .seletor-evidencias .btn-upload-opcao { flex: 1 1 140px; }.seletor-evidencias .dropzone-box { padding: 18px 12px; } }

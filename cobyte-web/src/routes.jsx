@@ -129,6 +129,7 @@ export default function RotasAplicacao() {
         />
         <Route element={<ProtectedRoute />}>
           <Route path="/admin/chamados" element={<ExigirAdmin><ChamadosAdmin /></ExigirAdmin>} />
+          <Route path="/admin/chamados/:id" element={<ExigirAdmin><DetalhesChamado /></ExigirAdmin>} />
           <Route path="/admin/usuarios" element={<ExigirAdmin><Administracao /></ExigirAdmin>} />
           <Route path="/admin/qualidade" element={<ExigirAdmin><QualidadeAtendimento /></ExigirAdmin>} />
           <Route path="/admin/auditoria" element={<ExigirAdmin><AuditoriaEmpresa /></ExigirAdmin>} />

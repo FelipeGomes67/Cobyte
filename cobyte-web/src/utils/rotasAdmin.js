@@ -11,7 +11,7 @@ export function rotaInicial(perfil) {
 
 export function rotaPermitidaAdmin(caminho) {
   const rota = caminho.replace(/\/$/, '');
-  return rotasAdmin.has(rota);
+  return rotasAdmin.has(rota) || /^\/(?:admin\/chamados|chamados)\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(rota);
 }
 
 export function rotaPermitidaPerfil(perfil, caminho) {
