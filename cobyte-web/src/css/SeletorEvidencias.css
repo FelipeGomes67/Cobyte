@@ -7,7 +7,11 @@
 .seletor-evidencias .dropzone-box.desabilitado { opacity: .65; }
 .seletor-evidencias .dropzone-texto { margin: 0 0 16px; font-size: 14px; color: #526176; }
 .seletor-evidencias .botoes-upload-grupo { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-.seletor-evidencias .btn-upload-opcao { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 14px; border: 1px solid #d6e1f2; border-radius: 8px; color: #17427d; background: #fff; font: inherit; font-size: 13px; cursor: pointer; }
+.seletor-evidencias .btn-upload-opcao { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 14px; border: 1px solid #d6e1f2; border-radius: 8px; color: #17427d; background: #fff; font: inherit; font-size: 13px; cursor: pointer; transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, box-shadow 180ms ease, transform 180ms ease; }
+.seletor-evidencias .btn-upload-opcao:hover:not(:disabled), .seletor-evidencias .btn-upload-opcao:focus-visible { background: #edf4ff; border-color: #8db2ff; color: #104dcc; box-shadow: 0 4px 12px rgb(21 88 245 / 10%); transform: translateY(-1px); }
+.seletor-evidencias .btn-upload-opcao:focus-visible { outline: 2px solid #1558f5; outline-offset: 3px; }
+.seletor-evidencias .btn-upload-opcao:active:not(:disabled) { transform: translateY(0); background: #deebff; box-shadow: none; }
+.seletor-evidencias .btn-upload-opcao:disabled { cursor: not-allowed; opacity: .6; }
 .seletor-evidencias .btn-upload-opcao img { width: 20px; height: 20px; }
 .seletor-evidencias .dica-formatos { display: block; margin-top: 14px; color: #64748b; font-size: 12px; }
 .seletor-evidencias .lista-anexos-carregados { display: grid; gap: 10px; padding: 0; margin: 14px 0 0; list-style: none; }
@@ -18,3 +22,4 @@
 .seletor-evidencias .info-anexo small { display: block; margin-top: 4px; color: #64748b; }
 .seletor-evidencias .btn-remover-anexo { flex-shrink: 0; min-width: 44px; min-height: 44px; background: #fff; border: 0; color: #b91c1c; font-size: 24px; cursor: pointer; }
 @media (max-width: 540px) { .seletor-evidencias .btn-upload-opcao { flex: 1 1 140px; }.seletor-evidencias .dropzone-box { padding: 18px 12px; } }
+@media (prefers-reduced-motion: reduce) { .seletor-evidencias .btn-upload-opcao { transition: none; }.seletor-evidencias .btn-upload-opcao:hover, .seletor-evidencias .btn-upload-opcao:focus-visible { transform: none; } }

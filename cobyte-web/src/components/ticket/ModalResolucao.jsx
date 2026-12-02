@@ -30,7 +30,7 @@ export default function ModalResolucao({ chamadoId, onFechar, onSalvo }) {
   return <FormModal open title="Comprovar resolução do chamado" busy={salvando} onClose={fechar}>
     <form className="resolucao-form" onSubmit={salvar}>
       <p>Descreva o que foi feito e anexe a comprovação. O chamado só será marcado como resolvido após salvar ambos.</p>
-      <label>Descrição da solução <span aria-hidden="true">*</span>
+      <label><span className="resolucao-label-texto">Descrição da solução <span aria-hidden="true">*</span></span>
         <textarea required minLength={10} maxLength={4000} rows={5} disabled={salvando} value={descricao}
           onChange={e => setDescricao(e.target.value)} placeholder="Explique a solução aplicada e como o funcionamento foi verificado." />
         <small>{descricao.trim().length}/4000 caracteres · mínimo de 10</small>
