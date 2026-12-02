@@ -61,6 +61,11 @@ public class SecurityConfig {
                         .hasAnyRole("CLIENTE", "SUPORTE", "ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/chamados/*").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/chamados").hasRole("CLIENTE")
+                        // Auditoria local: somente estas leituras, sem liberar mutações ao ADMIN.
+                        .requestMatchers(HttpMethod.GET, "/api/chamados/*", "/api/chamados/*/mensagens",
+                                "/api/chamados/*/anexos", "/api/chamados/anexos/*/download",
+                                "/api/chamados/*/resolucoes", "/api/chamados/*/classificacao-ia",
+                                "/api/chamados/historico/*").hasAnyRole("CLIENTE", "SUPORTE", "ADMIN")
                         .requestMatchers("/api/chamados/**").hasAnyRole("CLIENTE", "SUPORTE")
                         .anyRequest().hasAnyRole("CLIENTE", "SUPORTE", "ADMIN")
                 )

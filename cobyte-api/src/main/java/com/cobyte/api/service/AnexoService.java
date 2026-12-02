@@ -33,15 +33,23 @@ public class AnexoService {
 
     @Transactional
     public AnexoResponse enviar(Long chamadoId, Long usuarioId, MultipartFile arquivo) {
-        return enviarValidado(chamadoId, usuarioId, arquivo, false);
+        return enviarValidado(chamadoId, usuarioId, arquivo, false, null);
     }
 
     @Transactional
     public AnexoResponse enviarAudio(Long chamadoId, Long usuarioId, MultipartFile arquivo) {
-        return enviarValidado(chamadoId, usuarioId, arquivo, true);
+        return enviarValidado(chamadoId, usuarioId, arquivo, true, null);
     }
 
-    private AnexoResponse enviarValidado(Long chamadoId, Long usuarioId, MultipartFile arquivo, boolean somenteAudio) {
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public AnexoResponse enviarResolucao(com.cobyte.api.model.entity.EvidenciaResolucao resolucao, Long usuarioId, MultipartFile arquivo) {
+        if (!resolucao.getTecnico().getId().equals(usuarioId))
+            throw new org.springframework.security.access.AccessDeniedException("A evidência exige o técnico autor");
+        return enviarValidado(resolucao.getChamado().getId(), usuarioId, arquivo, false, resolucao);
+    }
+
+    private AnexoResponse enviarValidado(Long chamadoId, Long usuarioId, MultipartFile arquivo, boolean somenteAudio,
+                                         com.cobyte.api.model.entity.EvidenciaResolucao resolucao) {
         Chamado chamado = buscarChamado(chamadoId);
         Usuario usuario = buscarUsuario(usuarioId);
         acesso.exigirEdicao(chamado, usuario);
@@ -55,9 +63,10 @@ public class AnexoService {
             });
         }
         try {
-            Anexo anexo = anexoRepository.saveAndFlush(Anexo.builder().chamado(chamado).usuario(usuario)
+            Anexo anexo = anexoRepository.saveAndFlush(Anexo.builder().chamado(chamado).usuario(usuario).resolucao(resolucao)
                     .nomeArquivo(salvo.nomeArquivo()).tipoConteudo(salvo.tipoConteudo())
                     .caminhoArquivo(salvo.caminhoArquivo()).tamanhoBytes(salvo.tamanhoBytes()).build());
+            if (resolucao != null) resolucao.getAnexos().add(anexo);
             return AnexoResponse.from(anexo);
         } catch (RuntimeException ex) {
             limpar(chamadoId, salvo.caminhoArquivo());

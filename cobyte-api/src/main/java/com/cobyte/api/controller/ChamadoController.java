@@ -39,6 +39,22 @@ public class ChamadoController {
     private final IdentificadorChamado identificador;
     private final ChamadoService chamadoService;
     private final com.cobyte.api.service.ExclusaoChamadoService exclusao;
+    private final com.cobyte.api.service.ResolucaoChamadoService resolucoes;
+
+    @PostMapping(value = "/{id}/resolver", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('SUPORTE')")
+    @Operation(summary = "Resolver chamado com comprovação", description = "SUPORTE participante. Exige descrição da solução e 1 a 10 arquivos PNG, JPEG, WEBP ou PDF, até 10 MB no total. Grava evidências e status na mesma transação.")
+    public ChamadoResponse resolver(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestPart("resolucao") com.cobyte.api.dto.request.RegistrarResolucaoRequest request,
+            @RequestPart(value = "arquivos", required = false) List<org.springframework.web.multipart.MultipartFile> arquivos) {
+        return chamadoService.resolver(identificador.interno(id), UsuarioLogado.id(jwt), request, arquivos);
+    }
+
+    @GetMapping("/{id}/resolucoes")
+    public com.cobyte.api.dto.response.PaginaResponse<com.cobyte.api.dto.response.EvidenciaResolucaoResponse> resolucoes(
+            @PathVariable UUID id, @AuthenticationPrincipal Jwt jwt, @RequestParam(defaultValue = "0") int page) {
+        return resolucoes.listar(identificador.interno(id), UsuarioLogado.id(jwt), page);
+    }
 
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")

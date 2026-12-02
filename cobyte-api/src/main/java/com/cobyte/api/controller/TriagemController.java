@@ -31,6 +31,7 @@ public class TriagemController {
             @ApiResponse(responseCode = "500", ref = "#/components/responses/ErroInterno")
     })
     @PostMapping("/api/chamados/{id}/reclassificar-ia")
+    @PreAuthorize("hasRole('SUPORTE')")
     public TriagemResponse reclassificar(@PathVariable UUID id,
             @org.springframework.security.core.annotation.AuthenticationPrincipal org.springframework.security.oauth2.jwt.Jwt jwt) {
         return service.reclassificar(identificador.interno(id), com.cobyte.api.config.UsuarioLogado.id(jwt));

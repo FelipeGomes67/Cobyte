@@ -55,6 +55,7 @@ public class ChamadoService {
     private final AnexoService anexos;
     private final SlaChamadoService sla;
     private final AuditoriaService auditoria;
+    private final ResolucaoChamadoService resolucoes;
 
     @Transactional(readOnly = true)
     public org.springframework.data.domain.Page<ChamadoResponse> filtrar(Long usuarioId, String busca,
@@ -293,6 +294,8 @@ public class ChamadoService {
         acesso.exigirEdicao(chamado, usuario);
         StatusChamado atual = chamado.getStatus();
         StatusChamado novo = req.novoStatus();
+        if (novo == StatusChamado.RESOLVIDO)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Para resolver o chamado, envie a descrição da solução e os arquivos de evidência");
         if (atual.finalizado()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Chamado em estado final não pode ser alterado");
         }
@@ -582,7 +585,30 @@ public class ChamadoService {
         mudarStatus(chamado, usuario, novo, null);
     }
 
+    @Transactional
+    public ChamadoResponse resolver(Long chamadoId, Long usuarioId, com.cobyte.api.dto.request.RegistrarResolucaoRequest request,
+                                    List<org.springframework.web.multipart.MultipartFile> arquivos) {
+        var tecnico = buscarUsuarioDoSuporte(usuarioId);
+        var chamado = chamadoRepository.findParaAvaliacao(chamadoId)
+                .orElseThrow(() -> new ResourceNotFoundException("Chamado não encontrado"));
+        acesso.exigirEdicao(chamado, tecnico);
+        if (chamado.getStatus() != StatusChamado.EM_ATENDIMENTO)
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Somente chamados em atendimento podem ser resolvidos");
+        FluxoChamado.validarClassificacao(chamado, StatusChamado.RESOLVIDO);
+        var evidencia = resolucoes.registrar(chamado, tecnico, request, arquivos);
+        mudarStatus(chamado, tecnico, StatusChamado.RESOLVIDO, null, evidencia);
+        return toResponse(chamado);
+    }
+
     private void mudarStatus(Chamado chamado, Usuario usuario, StatusChamado novo, String observacao) {
+        mudarStatus(chamado, usuario, novo, observacao, null);
+    }
+
+    private void mudarStatus(Chamado chamado, Usuario usuario, StatusChamado novo, String observacao,
+                             com.cobyte.api.model.entity.EvidenciaResolucao evidencia) {
+        if (novo == StatusChamado.RESOLVIDO && (evidencia == null || evidencia.getId() == null
+                || !chamado.getId().equals(evidencia.getChamado().getId()) || evidencia.getAnexos().isEmpty()))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A resolução exige descrição e arquivos de evidência");
         FluxoChamado.validarClassificacao(chamado, novo);
         if (!chamado.getStatus().podeIrPara(novo)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Transição de status não permitida");

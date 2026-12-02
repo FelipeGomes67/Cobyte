@@ -24,11 +24,13 @@ public record AnexoResponse(
         @Schema(description = "URL relativa para download autenticado.", example = "/api/chamados/anexos/10/download")
         String downloadUrl,
         @Schema(description = "Duração do áudio em segundos; null quando não disponível.", example = "12.5")
-        Double duracaoAudioSegundos
+        Double duracaoAudioSegundos,
+        Long resolucaoId
 ) {
     public static AnexoResponse from(Anexo a) {
         return new AnexoResponse(a.getId(), a.getChamado().getIdPublico(), a.getUsuario().getId(),
                 a.getNomeArquivo(), a.getTipoConteudo(), a.getTamanhoBytes(), a.getEnviadoEm(),
-                "/api/chamados/anexos/" + a.getId() + "/download", a.getDuracaoAudioSegundos());
+                "/api/chamados/anexos/" + a.getId() + "/download", a.getDuracaoAudioSegundos(),
+                a.getResolucao() == null ? null : a.getResolucao().getId());
     }
 }

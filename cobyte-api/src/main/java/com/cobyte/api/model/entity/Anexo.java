@@ -23,6 +23,10 @@ public class Anexo {
     @JoinColumn(name = "usuario_id", nullable = false)
     private Usuario usuario;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "evidencia_resolucao_id")
+    private EvidenciaResolucao resolucao;
+
     @NotBlank @Column(nullable = false)
     private String nomeArquivo;
     private String tipoConteudo;

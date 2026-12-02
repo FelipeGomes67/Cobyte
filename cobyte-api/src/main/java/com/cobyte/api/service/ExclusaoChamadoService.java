@@ -38,14 +38,18 @@ public class ExclusaoChamadoService {
                         "status", chamado.getStatus().name(), "idPublico", chamado.getIdPublico().toString()), null);
         // Mensagens referenciam anexos: as tabelas filhas devem ser excluídas nesta ordem.
         for (String entidade : java.util.List.of("Notificacao", "LeituraChamado", "Mensagem",
-                "HistoricoChamado", "PausaSla", "ClassificacaoIa", "Anexo")) {
+                "HistoricoChamado", "PausaSla", "ClassificacaoIa", "Anexo", "EvidenciaResolucao")) {
             em.createQuery("delete from " + entidade + " e where e.chamado.id = :id")
                     .setParameter("id", id).executeUpdate();
         }
         em.createQuery("delete from ArquivoCompartilhado a where a.chave like :prefixo")
                 .setParameter("prefixo", "anexos/" + id + "/%").executeUpdate();
         // O cascade existente remove a avaliação; o ORM também remove chamado_tecnico.
-        em.remove(chamado);
+        // Bulk deletes não atualizam entidades já carregadas (como as resoluções recém-consultadas).
+        // Descarrega o contexto antes de remover o pai, evitando referências pendentes a filhos apagados.
+        em.flush();
+        em.clear();
+        em.remove(em.getReference(com.cobyte.api.model.entity.Chamado.class, id));
         em.flush();
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override public void afterCommit() {

@@ -24,16 +24,17 @@ public class AcessoChamadoService {
 
     public void exigirLeitura(Chamado chamado, Usuario usuario) {
         exigirEmpresaVinculada(usuario);
-        if (!mesmaEmpresa(chamado, usuario) || usuario.getPerfil() == PerfilUsuario.ADMIN) negar();
+        if (!mesmaEmpresa(chamado, usuario)) negar();
     }
 
     public void exigirSolicitante(Chamado chamado, Usuario usuario) {
-        if (!mesmaEmpresa(chamado, usuario) || chamado.getSolicitante() == null
+        if (!mesmaEmpresa(chamado, usuario) || usuario.getPerfil() != PerfilUsuario.CLIENTE || chamado.getSolicitante() == null
                 || !chamado.getSolicitante().getId().equals(usuario.getId())) negar();
     }
 
     public void exigirEdicao(Chamado chamado, Usuario usuario) {
         exigirLeitura(chamado, usuario);
+        if (usuario.getPerfil() == PerfilUsuario.ADMIN) negar();
         if (ehSuporte(usuario)) {
             if (!chamado.possuiTecnico(usuario.getId())) negar();
         } else if (!mesmaEmpresa(chamado, usuario)) {
