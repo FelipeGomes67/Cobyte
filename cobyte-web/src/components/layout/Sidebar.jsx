@@ -7,6 +7,7 @@ import {
   ClipboardCheck,
   PlusCircle,
   Users,
+  Star,
   X,
 } from 'lucide-react';
 import { rotaInicial } from '../../utils/rotasAdmin';
@@ -35,6 +36,8 @@ export default function Sidebar({ sidebarRef, mobile, inert, open, onNavigate, u
     ? [
       { label: 'Gerenciar usuários', to: '/admin/usuarios', Icon: Users, active: currentPath === '/admin/usuarios' },
       { label: 'Gerenciar chamados', to: '/admin/chamados', Icon: Ticket, active: currentPath === '/admin/chamados' },
+      { label: 'Qualidade do atendimento', to: '/admin/qualidade', Icon: Star, active: currentPath === '/admin/qualidade' },
+      { label: 'Auditoria da empresa', to: '/admin/auditoria', Icon: History, active: currentPath === '/admin/auditoria' },
       { label: 'Configurações da empresa', to: '/admin/empresa', Icon: ClipboardCheck, active: currentPath === '/admin/empresa' },
       { label: 'Usuários pendentes', to: '/usuarios-pendentes', Icon: Users, active: currentPath === '/usuarios-pendentes' },
       ]

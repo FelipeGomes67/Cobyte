@@ -1,5 +1,6 @@
 const rotasAdmin = new Set([
   '/admin/usuarios', '/admin/empresas', '/admin/empresa', '/admin/chamados',
+  '/admin/qualidade', '/admin/auditoria',
   '/usuarios-pendentes', '/perfil', '/configuracoes',
 ]);
 const rotasSuperAdmin = new Set(['/super-admin/empresas', '/perfil', '/configuracoes']);

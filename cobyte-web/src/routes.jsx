@@ -17,6 +17,8 @@ import { rotaInicial, rotaPermitidaPerfil } from './utils/rotasAdmin';
 
 const ChamadosAdmin = lazy(() => import('./pages/ChamadosAdmin'));
 const Administracao = lazy(() => import('./pages/Administracao'));
+const QualidadeAtendimento = lazy(() => import('./pages/QualidadeAtendimento'));
+const AuditoriaEmpresa = lazy(() => import('./pages/AuditoriaEmpresa'));
 const ConfiguracaoEmpresa = lazy(() => import('./pages/ConfiguracaoEmpresa'));
 const EmpresasContratantes = lazy(() => import('./pages/EmpresasContratantes'));
 const ProfilePage = lazy(() => import('./pages/Perfil'));
@@ -128,6 +130,8 @@ export default function RotasAplicacao() {
         <Route element={<ProtectedRoute />}>
           <Route path="/admin/chamados" element={<ExigirAdmin><ChamadosAdmin /></ExigirAdmin>} />
           <Route path="/admin/usuarios" element={<ExigirAdmin><Administracao /></ExigirAdmin>} />
+          <Route path="/admin/qualidade" element={<ExigirAdmin><QualidadeAtendimento /></ExigirAdmin>} />
+          <Route path="/admin/auditoria" element={<ExigirAdmin><AuditoriaEmpresa /></ExigirAdmin>} />
           <Route path="/admin/empresas" element={<ExigirAdmin><Navigate to="/admin/empresa" replace /></ExigirAdmin>} />
           <Route path="/admin/empresa" element={<ExigirAdmin><ConfiguracaoEmpresa /></ExigirAdmin>} />
           <Route path="/super-admin/empresas" element={<ExigirSuperAdmin><EmpresasContratantes /></ExigirSuperAdmin>} />

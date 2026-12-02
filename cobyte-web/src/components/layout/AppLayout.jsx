@@ -15,6 +15,8 @@ import { useAutenticacao } from '../../hooks/useAuth';
 
 const pageNames = {
   '/admin/usuarios': 'Gerenciar usuários',
+  '/admin/qualidade': 'Qualidade do atendimento',
+  '/admin/auditoria': 'Auditoria da empresa',
   '/admin/chamados': 'Gerenciar chamados',
   '/admin/empresas': 'Configurações da empresa',
   '/admin/empresa': 'Configurações da empresa',
