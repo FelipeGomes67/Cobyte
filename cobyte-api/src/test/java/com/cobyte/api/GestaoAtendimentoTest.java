@@ -41,6 +41,49 @@ class GestaoAtendimentoTest {
     @Autowired org.springframework.transaction.PlatformTransactionManager transacoes;
     @MockitoBean ClassificadorIaService classificador;
     @MockitoBean TranscricaoService transcricao;
+    @Autowired AlertasChamadoService alertas;
+    @Autowired NotificacaoRepository notificacoes;
+
+    @Test void alertaCriticoVaiSomenteParaSuporteDaEmpresa() {
+        var empresa = empresa();
+        var suporte = usuario(PerfilUsuario.SUPORTE, empresa);
+        var outroSuporte = usuario(PerfilUsuario.SUPORTE, empresa);
+        var admin = usuario(PerfilUsuario.ADMIN, empresa);
+        var externo = usuario(PerfilUsuario.SUPORTE, empresa());
+        var pendente = usuario(PerfilUsuario.SUPORTE, empresa);
+        pendente.setAprovado(false); usuarios.saveAndFlush(pendente);
+        var c = chamado(empresa, suporte, 5, "Atendimento");
+        c.setStatus(StatusChamado.ABERTO); c.setPrioridade(Prioridade.CRITICA);
+        c.setPrazoResolucao(LocalDateTime.now().plusHours(4));
+        chamados.saveAndFlush(c);
+
+        alertas.verificar();
+        for (var tecnico : List.of(suporte, outroSuporte)) {
+            assertEquals(1, notificacoes.filtrar(tecnico.getId(), "alertas", org.springframework.data.domain.PageRequest.of(0, 20)).getTotalElements());
+        }
+        for (var excluido : List.of(c.getSolicitante(), admin, externo, pendente)) {
+            assertEquals(0, notificacoes.countByUsuarioIdAndLidaFalse(excluido.getId()));
+        }
+        alertas.verificar();
+        assertEquals(1, notificacoes.countByUsuarioIdAndLidaFalse(suporte.getId()));
+    }
+
+    @Test void alertaCriticoLegadoNaoApareceNemContaParaClienteOuAdmin() {
+        var e = empresa();
+        for (var perfil : List.of(PerfilUsuario.CLIENTE, PerfilUsuario.ADMIN, PerfilUsuario.SUPORTE)) {
+            var u = usuario(perfil, e);
+            var n = notificacoes.saveAndFlush(Notificacao.builder().usuario(u).tipo("CHAMADO_CRITICO")
+                    .titulo("Alerta legado").mensagem("Crítico").build());
+            notificacoes.saveAndFlush(Notificacao.builder().usuario(u).tipo("STATUS")
+                    .titulo("Status atualizado").mensagem("Atualização").build());
+            long esperado = perfil == PerfilUsuario.SUPORTE ? 2 : 1;
+            assertEquals(esperado, notificacoes.contarNaoLidasVisiveis(u.getId()));
+            for (String filtro : List.of("todas", "nao-lidas")) {
+                assertEquals(esperado, notificacoes.filtrar(u.getId(), filtro, org.springframework.data.domain.PageRequest.of(0, 20)).getTotalElements());
+            }
+            assertEquals(perfil == PerfilUsuario.SUPORTE, notificacoes.findByIdAndUsuarioId(n.getId(), u.getId()).isPresent());
+        }
+    }
 
     @Test void somenteAdminLocalAprovadoPodeConsultarAsTresRotas() throws Exception {
         var e = empresa();
