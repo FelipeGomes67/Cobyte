@@ -206,7 +206,8 @@ class TriagemContextoEmpresaTest {
             var formato = new ObjectMapper().valueToTree(((OllamaChatOptions) prompt.getOptions()).getFormat());
             assertEquals("boolean", formato.path("properties").path("foraContextoEmpresa").path("type").asString());
             assertFalse(formato.path("properties").path("foraContextoEmpresa").path("default").asBoolean());
-            assertFalse(formato.path("required").toString().contains("foraContextoEmpresa"));
+            assertTrue(formato.path("required").toString().contains("foraContextoEmpresa"));
+            assertTrue(formato.path("required").toString().contains("cancelar"));
             return resposta(Prioridade.ALTA);
         }), new ObjectMapper(), 5000, 768);
         try {
