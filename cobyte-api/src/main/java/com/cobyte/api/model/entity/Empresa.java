@@ -23,6 +23,9 @@ public class Empresa {
     @Column(name = "instrucoes_ia", columnDefinition = "TEXT")
     private String instrucoesIa;
 
+    @Embedded
+    private AssistenteEmpresa assistente;
+
     @Builder.Default
     @Column(nullable = false)
     private boolean ativa = true;

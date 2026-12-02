@@ -20,6 +20,16 @@ import java.util.List;
 public class ConfiguracaoEmpresaController {
     private final ConfiguracaoEmpresaService service;
 
+    @GetMapping("/assistente")
+    public com.cobyte.api.dto.DadosAssistenteEmpresa assistente(@AuthenticationPrincipal Jwt jwt) {
+        return service.assistente(UsuarioLogado.id(jwt));
+    }
+    @PutMapping("/assistente")
+    public com.cobyte.api.dto.DadosAssistenteEmpresa assistente(@AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody com.cobyte.api.dto.DadosAssistenteEmpresa dados) {
+        return service.assistente(UsuarioLogado.id(jwt), dados);
+    }
+
     @GetMapping("/instrucoes-ia")
     public InstrucoesIaEmpresaResponse instrucoes(@AuthenticationPrincipal Jwt jwt) {
         return service.instrucoes(UsuarioLogado.id(jwt));

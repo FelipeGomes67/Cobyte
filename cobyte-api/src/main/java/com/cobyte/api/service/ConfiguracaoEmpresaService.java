@@ -27,6 +27,22 @@ public class ConfiguracaoEmpresaService {
     private final GeradorDiretrizesIaService gerador;
     private final UsuarioRepository usuarios;
 
+    public com.cobyte.api.dto.DadosAssistenteEmpresa assistente(Long usuarioId) {
+        var empresa = empresas.findById(escopo.empresaId(usuarioId)).orElseThrow();
+        return com.cobyte.api.dto.DadosAssistenteEmpresa.from(empresa.getAssistente());
+    }
+
+    @Transactional
+    public com.cobyte.api.dto.DadosAssistenteEmpresa assistente(Long usuarioId, com.cobyte.api.dto.DadosAssistenteEmpresa dados) {
+        var empresa = bloquear(usuarioId);
+        empresa.setAssistente(com.cobyte.api.model.entity.AssistenteEmpresa.builder()
+                .ramo(dados.ramo()).ramoOutro(dados.ramoOutro()).regimeOperacao(dados.regimeOperacao())
+                .sistemasCriticos(dados.sistemasCriticos()).sistemasInternos(dados.sistemasInternos())
+                .informacoesAdicionais(dados.informacoesAdicionais()).build());
+        empresas.flush();
+        return com.cobyte.api.dto.DadosAssistenteEmpresa.from(empresa.getAssistente());
+    }
+
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public InstrucoesIaGeradasResponse gerarInstrucoes(Long usuarioId, GerarInstrucoesIaRequest request) {
         Long empresaId = validarGeracao(usuarioId);

@@ -6,6 +6,12 @@ CREATE TABLE empresa (
     cnpj VARCHAR(18) NOT NULL UNIQUE,
     ativa BOOLEAN NOT NULL DEFAULT TRUE,
     instrucoes_ia TEXT,
+    assistente_ramo VARCHAR(120),
+    assistente_ramo_outro VARCHAR(120),
+    assistente_regime_operacao VARCHAR(160),
+    assistente_sistemas_criticos VARCHAR(600),
+    assistente_sistemas_internos VARCHAR(500),
+    assistente_informacoes_adicionais VARCHAR(1800),
     criada_em TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT LOCALTIMESTAMP
 );
 
