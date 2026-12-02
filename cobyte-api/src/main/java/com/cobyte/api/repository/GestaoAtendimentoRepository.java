@@ -7,18 +7,33 @@ import org.springframework.data.repository.query.Param;
 import java.time.LocalDateTime;
 import java.util.*;
 
-public interface GestaoAtendimentoRepository extends org.springframework.data.repository.Repository<Chamado, Long> {
+public interface GestaoAtendimentoRepository extends org.springframework.data.repository.Repository<Chamado, Long>, JpaSpecificationExecutor<Chamado> {
     @EntityGraph(attributePaths = {"avaliacao", "solicitante", "responsavel", "responsavel.empresa"})
-    @Query("""
-        select c from Chamado c join c.avaliacao a where c.empresa.id = :empresaId
-        and (:nota is null or a.notaAvaliacao = :nota)
-        and (:inicio is null or a.avaliadoEm >= :inicio) and (:fim is null or a.avaliadoEm < :fim)
-        and (:tecnicoId is null or c.responsavel.id = :tecnicoId or exists
-            (select t.id from c.tecnicos t where t.id = :tecnicoId and t.empresa.id = :empresaId))
-        order by a.avaliadoEm desc, c.id desc
-        """)
-    Page<Chamado> avaliacoes(@Param("empresaId") Long empresaId, @Param("tecnicoId") Long tecnicoId,
-        @Param("nota") Integer nota, @Param("inicio") LocalDateTime inicio, @Param("fim") LocalDateTime fim, Pageable pagina);
+    @Override
+    Page<Chamado> findAll(org.springframework.data.jpa.domain.Specification<Chamado> spec, Pageable pagina);
+
+    default Page<Chamado> avaliacoes(Long empresaId, Long tecnicoId, Integer nota,
+                                    LocalDateTime inicio, LocalDateTime fim, Pageable pagina) {
+        // Não gera "? IS NULL": PostgreSQL exige tipo definido para parâmetros opcionais ausentes.
+        org.springframework.data.jpa.domain.Specification<Chamado> filtro = (root, query, cb) -> {
+            var avaliacao = root.join("avaliacao");
+            var condicoes = new ArrayList<jakarta.persistence.criteria.Predicate>();
+            condicoes.add(cb.equal(root.get("empresa").get("id"), empresaId));
+            if (nota != null) condicoes.add(cb.equal(avaliacao.get("notaAvaliacao"), nota));
+            if (inicio != null) condicoes.add(cb.greaterThanOrEqualTo(avaliacao.get("avaliadoEm"), inicio));
+            if (fim != null) condicoes.add(cb.lessThan(avaliacao.get("avaliadoEm"), fim));
+            if (tecnicoId != null) {
+                var equipe = query.subquery(Long.class);
+                var participante = equipe.correlate(root).join("tecnicos");
+                equipe.select(participante.get("id")).where(cb.equal(participante.get("id"), tecnicoId),
+                        cb.equal(participante.get("empresa").get("id"), empresaId));
+                condicoes.add(cb.or(cb.equal(root.get("responsavel").get("id"), tecnicoId), cb.exists(equipe)));
+            }
+            return cb.and(condicoes.toArray(jakarta.persistence.criteria.Predicate[]::new));
+        };
+        return findAll(filtro, PageRequest.of(pagina.getPageNumber(), pagina.getPageSize(),
+                Sort.by(Sort.Direction.DESC, "avaliacao.avaliadoEm", "id")));
+    }
 
     @Query("select c.id, t.id, t.nome from Chamado c join c.tecnicos t where c.empresa.id = :empresaId and t.empresa.id = :empresaId and c.id in :ids order by t.nome, t.id")
     List<Object[]> tecnicosDosChamados(@Param("empresaId") Long empresaId, @Param("ids") List<Long> ids);
