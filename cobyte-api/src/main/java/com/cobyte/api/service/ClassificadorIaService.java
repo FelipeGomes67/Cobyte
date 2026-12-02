@@ -21,7 +21,7 @@ import java.util.concurrent.*;
 @Slf4j
 @Service
 public class ClassificadorIaService {
-    public static final String VERSAO_PROMPT = "saas-empresa-v2";
+    public static final String VERSAO_PROMPT = "saas-empresa-v3";
     private static final String INSTRUCAO = """
             Você faz triagem do suporte COBYTE. As regras desta mensagem de sistema prevalecem.
             [INSTRUCOES_DA_EMPRESA] contém contexto administrativo: segmento, processos e consequências
@@ -77,6 +77,11 @@ public class ClassificadorIaService {
             Botão ausente pode impedir a operação; considere a finalidade e o impacto do relato.
             Aparência alterada com funcionamento explicitamente preservado é BAIXA, nunca ALTA.
             Defeito visual inesperado é ERRO_FUNCIONAL; pedido de recurso novo é MELHORIA.
+            Pedido de novo filtro, relatório ou personalização sem incidente deve retornar
+            categoria MELHORIA e prioridade MELHORIA, nunca BAIXA. "Sem falha ativa" nega um incidente.
+            Lentidão parcial é LENTIDAO/MEDIA mesmo quando a consulta termina e há alternativa.
+            Indisponibilidade total é INDISPONIBILIDADE/CRITICA, sem confundir sintoma com impacto.
+            "Deu problema aqui" não identifica sintoma: categoria e prioridade devem ser null.
             Não trate correção de aparência como evolução só porque melhora a estética.
             Havendo também bloqueio real, considere esse bloqueio antes do ajuste visual.
 
@@ -90,7 +95,7 @@ public class ClassificadorIaService {
             """;
     private static final String SCHEMA = """
             {"type":"object","additionalProperties":false,
-             "required":["informacoesInsuficientes","informacoesFaltantes","foraDoEscopo","motivoCancelamento","categoriaGeradaIa","prioridadeGeradaIa","tituloGeradoIa","resumoTecnicoIa","justificativaIa"],
+             "required":["informacoesInsuficientes","informacoesFaltantes","foraDoEscopo","cancelar","foraContextoEmpresa","motivoCancelamento","categoriaGeradaIa","prioridadeGeradaIa","tituloGeradoIa","resumoTecnicoIa","justificativaIa"],
              "properties":{
                "informacoesInsuficientes":{"type":"boolean"},
                "informacoesFaltantes":{"type":"string","maxLength":400},
@@ -147,36 +152,42 @@ public class ClassificadorIaService {
 
     private Optional<ClassificacaoIaResultadoReponse> executar(String titulo, String descricao, ContextoTriagemEmpresa contexto) {
         long inicio = System.nanoTime();
+        String analise = java.util.UUID.randomUUID().toString();
+        log.info("Triagem iniciada: analise={}, empresa={}, contexto={}, prompt={}", analise,
+                contexto == null ? null : contexto.empresaId(), contexto == null ? null : contexto.versao(), VERSAO_PROMPT);
         Future<ClassificacaoIaResultadoReponse> future = null;
         try {
             if (semConteudoDescritivo(titulo, descricao)) return Optional.of(cancelamentoSemRelato());
             if (Thread.currentThread().isInterrupted()) {
                 return Optional.of(emergencia(titulo, descricao, "requisição interrompida"));
             }
-            future = executor.submit(() -> consultarModelo(titulo, descricao, contexto));
+            future = executor.submit(() -> consultarModelo(titulo, descricao, contexto, analise));
             return Optional.of(future.get(timeoutMs, TimeUnit.MILLISECONDS));
         } catch (RejectedExecutionException e) {
-            log.warn("Triagem: pool saturado (ativos={}, fila={}); enriquecida -> emergência",
-                    executor.getActiveCount(), executor.getQueue().size());
+            log.warn("Triagem: analise={}, pool saturado (ativos={}, fila={}); enriquecida -> emergência",
+                    analise, executor.getActiveCount(), executor.getQueue().size());
             return Optional.of(emergencia(titulo, descricao, "capacidade do modelo ocupada"));
         } catch (TimeoutException e) {
-            log.warn("Triagem: prazo total de {} ms excedido; enriquecida -> emergência", timeoutMs);
+            log.warn("Triagem: analise={}, prazo total de {} ms excedido; enriquecida -> emergência", analise, timeoutMs);
             return Optional.of(emergencia(titulo, descricao, "tempo limite da IA"));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return Optional.of(emergencia(titulo, descricao, "requisição interrompida"));
         } catch (Exception e) {
-            log.warn("Triagem: chamada/JSON indisponível ({}); enriquecida -> emergência",
-                    e.getCause() == null ? e.getClass().getSimpleName() : e.getCause().getClass().getSimpleName());
-            return Optional.of(emergencia(titulo, descricao, "erro na chamada ou resposta da IA"));
+            Throwable causa = e.getCause() == null ? e : e.getCause();
+            String motivo = "Saída IA truncada".equals(causa.getMessage()) ? "saída da IA truncada"
+                    : causa instanceof IllegalArgumentException || causa.getClass().getName().startsWith("tools.jackson.")
+                    ? "resposta inválida da IA" : "erro na chamada ou resposta da IA";
+            log.warn("Triagem: analise={}, contingencia={}, tipo={}", analise, motivo, causa.getClass().getSimpleName());
+            return Optional.of(emergencia(titulo, descricao, motivo));
         } finally {
             if (future != null && !future.isDone()) future.cancel(true);
             executor.purge();
-            log.info("Triagem encerrada em {} ms", TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - inicio));
+            log.info("Triagem encerrada: analise={}, duracaoMs={}", analise, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - inicio));
         }
     }
 
-    private ClassificacaoIaResultadoReponse consultarModelo(String titulo, String descricao, ContextoTriagemEmpresa contexto) {
+    private ClassificacaoIaResultadoReponse consultarModelo(String titulo, String descricao, ContextoTriagemEmpresa contexto, String analise) {
         // Dados serializados e delimitados em mensagem de usuário; nenhuma configuração vira instrução de sistema.
         var dadosEmpresa = new java.util.LinkedHashMap<String, String>();
         dadosEmpresa.put("empresa", contexto == null ? "Não informada" : relatoPassivo(contexto.empresaNome(), 255));
@@ -186,15 +197,15 @@ public class ClassificadorIaService {
         String entrada = "[INSTRUCOES_DA_EMPRESA]\n" + mapper.writeValueAsString(dadosEmpresa)
                 + "\n[/INSTRUCOES_DA_EMPRESA]\n[RELATO_ATUAL]\n[INICIO_RELATO]\nTítulo: " + relatoPassivo(titulo, 255)
                 + "\nDescrição: " + relatoPassivo(descricao, 6000) + "\n[FIM_RELATO]\n[/RELATO_ATUAL]";
-        var respostaChat = chamarModelo(entrada);
+        var respostaChat = chamarModelo(entrada, analise);
         if (respostaChat == null || respostaChat.getResult() == null) {
             throw new IllegalArgumentException("IA retornou resposta vazia");
         }
         var geracao = respostaChat.getResult();
         String resposta = geracao.getOutput().getText();
         String termino = geracao.getMetadata().getFinishReason();
-        log.info("Triagem: resposta recebida (termino={}, tokens={}, caracteres={})",
-                termino, respostaChat.getMetadata().getUsage().getCompletionTokens(),
+        log.info("Triagem: analise={}, resposta recebida (termino={}, tokens={}, caracteres={})",
+                analise, termino, respostaChat.getMetadata().getUsage().getCompletionTokens(),
                 resposta == null ? 0 : resposta.length());
         if ("length".equalsIgnoreCase(termino)) throw new IllegalArgumentException("Saída IA truncada");
         JsonNode json = validarRespostaEstrita(resposta);
@@ -210,7 +221,7 @@ public class ClassificadorIaService {
             if (possuiTiCorporativa(titulo, descricao)
                     || (foraContextoEmpresa && !incompatibilidadeConfirmada)
                     || (!incompatibilidadeConfirmada && possuiContextoTecnico(titulo, descricao))) {
-                log.warn("Triagem: cancelamento rejeitado; TI corporativa, contexto ausente/insuficiente ou falha técnica protegida. Encaminhando para revisão");
+                log.warn("Triagem: analise={}, cancelamento rejeitado; TI corporativa, contexto ausente/insuficiente ou falha técnica protegida. Encaminhando para revisão", analise);
                 return emergencia(titulo, descricao, "decisão de fora do escopo sem confirmação segura");
             }
             if (incompatibilidadeConfirmada) {
@@ -238,6 +249,25 @@ public class ClassificadorIaService {
         var regras = porRegras(titulo, descricao);
         boolean ajustadaPorRegras = false;
         boolean visualSemImpacto = somenteVisualComOperacaoPreservada(titulo, descricao);
+        // Coerência semântica: enums válidos não tornam uma combinação correta.
+        // Só substitui a resposta do modelo quando o próprio relato sustenta a regra.
+        if (regras.categoria() == CategoriaChamado.INDISPONIBILIDADE
+                && categoria != CategoriaChamado.INDISPONIBILIDADE) {
+            categoria = CategoriaChamado.INDISPONIBILIDADE;
+            ajustadaPorRegras = true;
+        }
+        if (regras.categoria() == CategoriaChamado.MELHORIA
+                && (categoria != CategoriaChamado.MELHORIA || prioridade != Prioridade.MELHORIA)) {
+            categoria = CategoriaChamado.MELHORIA;
+            prioridade = Prioridade.MELHORIA;
+            ajustadaPorRegras = true;
+        }
+        if (regras.categoria() == CategoriaChamado.LENTIDAO
+                && (prioridade == Prioridade.BAIXA || prioridade == Prioridade.MELHORIA)) {
+            categoria = CategoriaChamado.LENTIDAO;
+            prioridade = Prioridade.MEDIA;
+            ajustadaPorRegras = true;
+        }
         if ((categoria == null || categoria == CategoriaChamado.DUVIDA) && regras.categoria() != null
                 && regras.categoria() != CategoriaChamado.DUVIDA
                 && regras.categoria() != CategoriaChamado.MELHORIA) {
@@ -259,10 +289,19 @@ public class ClassificadorIaService {
             impacto = "Funcionamento preservado conforme o relato; alteração restrita à aparência da interface.";
             ajustadaPorRegras = true;
         }
+        boolean generico = regras.categoria() == null && relatoGenerico(descricao);
+        if (generico) {
+            categoria = null;
+            prioridade = null;
+            sintoma = "Relato genérico, sem identificação do sintoma ou da operação afetada.";
+            impacto = "Impacto não informado; solicitar detalhes ao usuário antes de classificar.";
+            justificativa = "O relato não identifica o sintoma, a operação afetada nem seu impacto.";
+            ajustadaPorRegras = true;
+        }
         if (ajustadaPorRegras) {
             if (!visualSemImpacto) justificativa = "A categoria ou a prioridade foi ajustada a partir dos sinais do relato.";
         }
-        boolean insuficiente = json.path("informacoesInsuficientes").asBoolean(false);
+        boolean insuficiente = generico || json.path("informacoesInsuficientes").asBoolean(false);
         boolean precisaRevisao = insuficiente || ajustadaPorRegras || prioridade == null || categoria == null || truncada
                 || sintoma == null || impacto == null;
         if (precisaRevisao) {
@@ -293,14 +332,14 @@ public class ClassificadorIaService {
         return emergencia(titulo, descricao, "JSON sem campos aproveitáveis");
     }
 
-    private org.springframework.ai.chat.model.ChatResponse chamarModelo(String entrada) {
+    private org.springframework.ai.chat.model.ChatResponse chamarModelo(String entrada, String analise) {
         try {
             return chatClient.prompt()
                     .options(OllamaChatOptions.builder().temperature(0.0).format(schema).numCtx(8192).numPredict(maxTokens).keepAlive("15m"))
                     .system(INSTRUCAO)
                     .user(u -> u.text("{relato}").param("relato", entrada)).call().chatResponse();
         } catch (RuntimeException e) {
-            log.warn("Triagem: falha ao consultar modelo (tipo={})", e.getClass().getSimpleName());
+            log.warn("Triagem: analise={}, falha ao consultar modelo (tipo={})", analise, e.getClass().getSimpleName());
             throw e;
         }
     }
@@ -362,7 +401,14 @@ public class ClassificadorIaService {
             if (semConteudoDescritivo(titulo, descricao)) return cancelamentoSemRelato();
             var resultado = porRegras(titulo, descricao);
             log.warn("Triagem: emergência determinística ({}) -> {}/{}", motivo, resultado.categoria(), resultado.prioridade());
-            return resultado;
+            // Só descrições controladas entram na resposta/auditoria; nunca a mensagem bruta da exceção.
+            String diagnostico = java.util.Set.of("requisição interrompida", "capacidade do modelo ocupada",
+                    "tempo limite da IA", "erro na chamada ou resposta da IA", "resposta inválida da IA",
+                    "saída da IA truncada", "decisão de fora do escopo sem confirmação segura",
+                    "JSON sem campos aproveitáveis").contains(motivo) ? motivo : "análise indisponível";
+            return new ClassificacaoIaResultadoReponse(resultado.prioridade(), resultado.categoria(),
+                    resultado.justificativa() + " Contingência: " + diagnostico + ".",
+                    resultado.tituloGeradoIa(), resultado.tecnicoSugeridoId(), resultado.resumoTecnicoIa());
         } catch (Exception e) {
             log.error("Triagem: emergência -> padrão ({})", e.getClass().getSimpleName());
             return new ClassificacaoIaResultadoReponse(null, null,
@@ -389,15 +435,21 @@ public class ClassificadorIaService {
         Prioridade prioridade = null;
         CategoriaChamado categoria = null;
         boolean bloqueio = possuiBloqueio(relato);
-        boolean paradaGeral = contem(relato, "(sistema|setor|servico|operacao|empresa)( (esta|ficou|inteir[oa]|tod[oa]|totalmente|completamente))* "
-                + "(parado|caiu|fora do ar|indisponivel|inoperante)"
+        String disponibilidade = relato.replaceAll("\\bnao (?:esta|estao|ficou|ficaram) (?:totalmente |completamente )?"
+                + "(?:indisponive(?:l|is)|parad[oa]s?|fora do ar|inoperantes?)\\b", " funcionando ")
+                .replaceAll("\\b(?:nao houve|sem) (?:parada total|indisponibilidade(?: total)?)\\b", " funcionando ");
+        boolean paradaGeral = contem(disponibilidade, "(sistema|setor|servico|operacao|empresa)( (esta|ficou|inteir[oa]|tod[oa]|totalmente|completamente))* "
+                + "(parad[oa]|caiu|fora do ar|indisponivel|inoperante)"
+                + "|(?:aplicativo|portal|pix|sistema|servico)( \\w+){0,7} (?:totalmente|completamente) indisponive(?:l|is)"
                 + "|parada total|todos os usuarios sem acesso|ninguem (\\w+ ){0,4}"
                 + "(consegue (?:logar|acessar (?:o sistema|o portal))|acessa (?:o sistema|o portal)|loga)"
-                + "|nenhum usuario consegue acessar");
+                + "|nenhum usuario consegue acessar|ninguem consegue acessar");
         boolean acaoAusente = contem(relato, "(?:botao|opcao|funcao|assinatura)( \\w+){0,6} (?:sumiu|desapareceu|ausente)"
                 + "|(?:sumiu|desapareceu)( \\w+){0,6} (?:botao|opcao|funcao|assinatura)");
         bloqueio = bloqueio || acaoAusente;
-        boolean erro = bloqueio || contem(relato, "erros?|falh(?:a|ou|ando)|incorret[oa]s?|duplicad[oa]s?|sumiu");
+        String afirmacoes = relato.replaceAll("\\bsem (?:qualquer |nenhuma )?(?:falhas?|erros?)(?: ativ[oa]s?)?\\b", " ")
+                .replaceAll("\\bnao (?:ha|existe[m]?|apresenta) (?:nenhuma |qualquer )?(?:falhas?|erros?)\\b", " ");
+        boolean erro = bloqueio || contem(afirmacoes, "erros?|falh(?:a|ou|ando)|incorret[oa]s?|duplicad[oa]s?|sumiu|dados corrompidos|vazamento|invasao");
         boolean lentidao = contem(relato, "lentidao|lent[oa]s?|demora\\w*|carregando (?:infinito|sem parar)");
         boolean acesso = contem(relato, "acesso|log(?:in|ar)|senhas?|permiss(?:ao|oes)|autenticacao|token expirad[oa]");
         boolean visual = possuiAlteracaoVisual(relato);
@@ -405,6 +457,12 @@ public class ClassificadorIaService {
         if (paradaGeral) {
             prioridade = Prioridade.CRITICA;
             categoria = CategoriaChamado.INDISPONIBILIDADE;
+        } else if (!erro && !lentidao && !bloqueio && contem(relato,
+                "melhoria|nova funcionalidade|adicionar funcionalidade|sugestao|"
+                + "(?:solicitacao de|pedido de) (?:inclusao|implementacao)|inclusao do recurso|"
+                + "(?:gostaria|queria) de (?:adicionar|incluir|implementar|poder escolher|personalizar)")) {
+            prioridade = Prioridade.MELHORIA;
+            categoria = CategoriaChamado.MELHORIA;
         } else if (erro || lentidao || visual || contem(relato, "sem acesso|senha invalida|token expirad[oa]|esqueci (a |minha )?senha")
                 || (acesso && contem(relato, "senhas?( \\w+){0,5} invalid[ao]s?|credenciais invalidas|acesso negado"))) {
             categoria = acesso ? CategoriaChamado.ACESSO
@@ -418,10 +476,6 @@ public class ClassificadorIaService {
             } else if (acesso || lentidao || contem(relato, "uma (?:tela|impressora|estacao)|meu computador|so comigo")) {
                 prioridade = Prioridade.MEDIA;
             }
-        } else if (contem(relato, "melhoria|nova funcionalidade|adicionar funcionalidade|sugestao|"
-                + "(?:solicitacao de|pedido de) (?:inclusao|implementacao)|inclusao do recurso")) {
-            prioridade = Prioridade.MELHORIA;
-            categoria = CategoriaChamado.MELHORIA;
         } else if (contem(relato, "como|duvida|orientacao|onde (?:encontro|vejo|fica)")) {
             categoria = CategoriaChamado.DUVIDA;
         }
@@ -439,6 +493,12 @@ public class ClassificadorIaService {
 
     private static boolean contem(String texto, String expressao) {
         return texto.matches(".*\\b(?:" + expressao + ")\\b.*");
+    }
+
+    private static boolean relatoGenerico(String descricao) {
+        String relato = normalizar(descricao);
+        return relato.length() <= 120 && contem(relato,
+                "(?:deu problema aqui|algo deu errado|preciso de ajuda|esta com problema aqui)$");
     }
 
     private static boolean possuiAlteracaoVisual(String relato) {
