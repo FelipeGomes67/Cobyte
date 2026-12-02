@@ -5,12 +5,19 @@ import { ContextoToast } from '../../context/toastContext';
 import '../../css/FeedbackCriacaoChamado.css';
 
 function Toast({ aviso, aoFechar }) {
-  const [pausado, setPausado] = useState(false);
+  const [mouseSobre, setMouseSobre] = useState(false);
+  const [comFoco, setComFoco] = useState(false);
+  const pausado = mouseSobre || comFoco;
+  const restante = useRef(8000);
   const [saindo, setSaindo] = useState(false);
   useEffect(() => {
     if (pausado || saindo) return;
-    const tempo = setTimeout(() => setSaindo(true), 8000);
-    return () => clearTimeout(tempo);
+    const inicio = performance.now();
+    const tempo = setTimeout(() => setSaindo(true), restante.current);
+    return () => {
+      clearTimeout(tempo);
+      restante.current = Math.max(0, restante.current - (performance.now() - inicio));
+    };
   }, [pausado, saindo]);
   useEffect(() => {
     if (!saindo) return;
@@ -21,11 +28,12 @@ function Toast({ aviso, aoFechar }) {
   const Icone = aviso.tipo === 'aviso' ? Info : CheckCircle2;
   return createPortal(<div className={'toast-criacao toast-criacao--' + aviso.tipo + (saindo ? ' toast-criacao--saindo' : '')}
     inert={saindo}
-    onMouseEnter={() => setPausado(true)} onMouseLeave={() => setPausado(false)}
-    onFocus={() => setPausado(true)} onBlur={evento => { if (!evento.currentTarget.contains(evento.relatedTarget)) setPausado(false); }}>
+    onMouseEnter={() => setMouseSobre(true)} onMouseLeave={() => setMouseSobre(false)}
+    onFocus={() => setComFoco(true)} onBlur={evento => { if (!evento.currentTarget.contains(evento.relatedTarget)) setComFoco(false); }}>
     <Icone className="toast-criacao-icone" size={24} aria-hidden="true" />
     <div role="status" aria-live="polite" aria-atomic="true"><strong>{aviso.titulo}</strong><p>{aviso.mensagem}</p></div>
     <button type="button" onClick={() => setSaindo(true)} aria-label="Fechar confirmação"><X size={18} aria-hidden="true" /></button>
+    <span className="toast-criacao-tempo" aria-hidden="true"><span style={{ animationPlayState: pausado || saindo ? 'paused' : 'running' }} /></span>
   </div>, document.body);
 }
 
