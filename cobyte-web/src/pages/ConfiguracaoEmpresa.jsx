@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Building2, ClipboardList, Clock3, LoaderCircle, Save, Sparkles } from 'lucide-react';
 import { useAutenticacao } from '../hooks/useAuth';
 import EstadoConteudo from '../components/common/EstadoConteudo';
-import { gerarTextoDiretrizesIa, LIMITES_CAMPOS_DIRETRIZES_IA } from '../utils/diretrizesIaTemplate';
-import { ASSISTENTE_VAZIO } from '../utils/dadosAssistenteEmpresa';
+import { LIMITES_CAMPOS_DIRETRIZES_IA } from '../utils/diretrizesIaTemplate';
+import { ASSISTENTE_VAZIO, salvarAssistenteEGerarDiretrizes } from '../utils/dadosAssistenteEmpresa';
 import { obterConfiguracaoEmpresa, gerarInstrucoesEmpresa, salvarInstrucoesEmpresa, salvarDadosAssistente, salvarPoliticaSla, restaurarPoliticaSla } from '../services/empresaService';
 import '../css/Administracao.css';
 import '../css/ConfiguracaoEmpresa.css';
@@ -64,20 +64,20 @@ export default function ConfiguracaoEmpresa() {
     } catch (falha) { setErro(falha.message || 'Não foi possível salvar os dados do assistente.'); }
     finally { emCurso.current = false; setOcupado(''); }
   }
-  function gerarComAssistente(evento) {
+  async function gerarComAssistente(evento) {
     evento.preventDefault();
     if (emCurso.current) return;
-    setErro(''); setAviso('');
+    emCurso.current = true; setOcupado('geracao-assistente'); setErro(''); setAviso('');
     try {
-      const texto = gerarTextoDiretrizesIa({
-        ...camposAssistente,
-        ramo: camposAssistente.ramo === 'Outro' ? camposAssistente.ramoOutro : camposAssistente.ramo,
-      });
+      const { salvos, texto } = await salvarAssistenteEGerarDiretrizes(camposAssistente, salvarDadosAssistente);
+      setCamposAssistente(salvos); setAssistenteSalvo(salvos);
       setInstrucoes(texto);
-      setAviso('Rascunho criado a partir dos campos. Revise o texto e clique em Salvar diretrizes para aplicar.');
+      setAviso('Dados do assistente salvos e rascunho criado. Revise o texto e clique em Salvar diretrizes para aplicar.');
       focarInicioDasDiretrizes();
     } catch (falha) {
-      setErro(falha.message);
+      setErro(falha.message || 'Não foi possível salvar os dados do assistente e gerar as diretrizes.');
+    } finally {
+      emCurso.current = false; setOcupado('');
     }
   }
 
@@ -153,7 +153,7 @@ export default function ConfiguracaoEmpresa() {
         {aviso && <div className="admin-aviso" role="status">{aviso}</div>}
         {erro && <div className="admin-aviso admin-erro" role="alert">{erro}</div>}
         <section className="panel empresa-config-card"><header><Sparkles size={22} aria-hidden="true" /><div><h2>Diretrizes da triagem por IA</h2><p>Descreva o segmento, os processos essenciais e o impacto de suas falhas. A IA considera esse contexto junto ao relato, sem presumir incidentes.</p></div></header>
-          <form className="empresa-assistente" onSubmit={gerarComAssistente} aria-labelledby="assistente-diretrizes-titulo">
+          <form className="empresa-assistente" onSubmit={gerarComAssistente} aria-busy={ocupado === 'geracao-assistente'} aria-labelledby="assistente-diretrizes-titulo">
             <div className="empresa-assistente-heading"><ClipboardList size={21} aria-hidden="true" /><div>
               <h3 id="assistente-diretrizes-titulo">Assistente de Preenchimento</h3>
               <p>Guarde os dados da operação para retomar e detalhar depois. Ramo e sistemas essenciais são obrigatórios para gerar diretrizes.</p>
@@ -204,12 +204,13 @@ export default function ConfiguracaoEmpresa() {
               </label>
             </div>
             <div className="empresa-form-footer">
-              <small>{assistenteAlterado ? 'Há dados do assistente ainda não salvos.' : 'Dados salvos podem ser editados e reutilizados.'} Gerar o rascunho não aplica as diretrizes automaticamente.</small>
+              <small>Ao gerar diretrizes, os dados do assistente são salvos automaticamente. Revise o rascunho e clique em Salvar diretrizes para aplicar.</small>
               <button type="button" className="primary-button admin-editar" disabled={!!ocupado || !assistenteAlterado} onClick={guardarAssistente}>
                 <Save size={17} aria-hidden="true" />{ocupado === 'assistente' ? 'Salvando dados...' : 'Salvar dados do assistente'}
               </button>
               <button type="submit" className="secondary-button admin-editar" disabled={!!ocupado}>
-                <ClipboardList size={17} aria-hidden="true" />Gerar diretrizes a partir dos campos
+                {ocupado === 'geracao-assistente' ? <LoaderCircle size={17} className="empresa-gerador-spinner" aria-hidden="true" /> : <ClipboardList size={17} aria-hidden="true" />}
+                {ocupado === 'geracao-assistente' ? 'Salvando dados e gerando...' : 'Gerar diretrizes a partir dos campos'}
               </button>
             </div>
           </form>
