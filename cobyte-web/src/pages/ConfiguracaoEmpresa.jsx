@@ -146,7 +146,7 @@ export default function ConfiguracaoEmpresa() {
   return <div className="admin-page empresa-config-page">
     <div className="page-heading"><div><div className="eyebrow">{usuario.empresaNome || 'Sua empresa'}</div>
       <h1>Configurações da empresa</h1><p>Ajuste as diretrizes de triagem e os prazos do atendimento da sua equipe.</p></div></div>
-    {estado.carregando ? <EstadoConteudo tipo="carregando" mensagem="Carregando configurações..." />
+    {estado.carregando ? <EstadoConteudo tipo="carregando" variante="formulario" mensagem="Carregando configurações..." />
       : estado.erro ? <EstadoConteudo tipo="erro" mensagem={estado.erro} onTentar={() => { setEstado(prev => ({ ...prev, carregando: true })); setTentativa(v => v + 1); }} />
       : <>
         <div className="panel empresa-identidade"><Building2 size={24} aria-hidden="true" /><div><strong>{usuario.empresaNome || usuario.empresa || 'Sua empresa'}</strong><p>As alterações se aplicam somente a esta empresa.</p></div></div>

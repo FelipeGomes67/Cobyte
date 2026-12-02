@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import SkeletonLoading from '../common/SkeletonLoading';
 import { obterArquivoAnexo } from '../../services/ticketService';
 
 export default function PreviaAnexo({ anexo, tipo = 'imagem' }) {
@@ -70,7 +71,7 @@ export default function PreviaAnexo({ anexo, tipo = 'imagem' }) {
         ) : (
         <img src={url} alt={`Evidência: ${anexo.nomeArquivo}`} onError={() => definirErro('Este arquivo não pôde ser exibido como imagem. Use a opção Baixar.')} />
         )
-      ) : <p role="status">Carregando anexo…</p>}
+      ) : <SkeletonLoading variante="compacto" mensagem="Carregando anexo…" />}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import SkeletonLoading from '../components/common/SkeletonLoading';
 import { formatChartNumber } from '../utils/chartUtils';
 import { BarrasResumo } from "../components/reports/ResumoEmpresa";
 import { useState } from "react";
@@ -197,9 +198,7 @@ export default function ReportsPage() {
   const [selectedYear, setSelectedYear] = useState(() => years[0]);
   if (loading)
     return (
-      <div className="panel loading-state" role="status">
-        Carregando relatórios...
-      </div>
+      <SkeletonLoading variante="dashboard" mensagem="Carregando relatórios..." />
     );
   const summary = getReportSummary(tickets);
   const trend = getMonthlyTrend(tickets, new Date(), selectedYear);

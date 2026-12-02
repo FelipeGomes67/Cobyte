@@ -1,3 +1,4 @@
+import SkeletonLoading from '../components/common/SkeletonLoading';
 import { obterMeusChamados } from "../services/ticketService";
 import { Link } from "react-router-dom";
 import EditorFoto from "../components/layout/EditorFoto";
@@ -386,7 +387,7 @@ export default function ProfilePage() {
           aria-label="Avaliações recebidas"
         >
           {carregandoLista ? (
-            <p role="status">Carregando avaliações...</p>
+            <SkeletonLoading variante="compacto" mensagem="Carregando avaliações..." />
           ) : erroLista ? (
             <p role="alert">{erroLista}</p>
           ) : listaAvaliacoes.length === 0 ? (

@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import AppLayout from './components/layout/AppLayout';
+import SkeletonLoading from './components/common/SkeletonLoading';
 import UsuariosPendentes from './pages/UsuariosPendentes';
 import LoginPage from './pages/Login';
 import EsqueciSenha from './pages/EsqueciSenha';
@@ -36,7 +37,7 @@ export function ProtectedRoute() {
 
   // Enquanto inicializa e valida o token existente com a API
   if (inicializando) {
-    return <main className="auth-screen" role="status">Carregando sessão...</main>;
+    return <main className="auth-screen"><SkeletonLoading variante="pagina" mensagem="Carregando sessão..." /></main>;
   }
 
   // Se a inicialização terminou e não há usuário válido autenticado
@@ -79,7 +80,7 @@ export function PublicRoute({ children }) {
   const token = obterToken();
 
   if (token && inicializando) {
-    return <main className="auth-screen" role="status">Carregando sessão...</main>;
+    return <main className="auth-screen"><SkeletonLoading variante="pagina" mensagem="Carregando sessão..." /></main>;
   }
 
   if (usuario && token) {
@@ -94,7 +95,7 @@ function RotaRaiz() {
   const token = obterToken();
 
   if (token && inicializando) {
-    return <main className="auth-screen" role="status">Carregando sessão...</main>;
+    return <main className="auth-screen"><SkeletonLoading variante="pagina" mensagem="Carregando sessão..." /></main>;
   }
 
   return usuario && token ? <Navigate to={rotaInicial(usuario?.perfil)} replace /> : <Navigate to="/login" replace />;
@@ -103,7 +104,7 @@ function RotaRaiz() {
 export default function RotasAplicacao() {
   return (
     <BrowserRouter>
-      <Suspense fallback={<main className="auth-screen" role="status">Carregando página...</main>}>
+      <Suspense fallback={<main className="auth-screen"><SkeletonLoading variante="pagina" mensagem="Carregando página..." /></main>}>
       <Routes>
         <Route path="/" element={<RotaRaiz />} />
         <Route path="/esqueci-senha" element={<PublicRoute><EsqueciSenha /></PublicRoute>} />

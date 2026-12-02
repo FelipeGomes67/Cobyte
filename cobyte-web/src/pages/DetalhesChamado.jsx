@@ -1083,7 +1083,7 @@ export default function DetalhesChamado() {
       {!loading && chamado?.avisosCarregamento?.length > 0 && <EstadoConteudo tipo="erro"
         mensagem={chamado.avisosCarregamento.join(' ')} onTentar={() => setTentativa(v => v + 1)} />}
       {loading ? (
-        <EstadoConteudo tipo="carregando" mensagem="Carregando chamado..." />
+        <EstadoConteudo tipo="carregando" variante="detalhes" mensagem="Carregando chamado..." />
       ) : chamadoVisivel ? (
         <DetalhesEmAtendimento
           key={`${chamadoVisivel.id}-${chamadoVisivel.status}-${chamadoVisivel.prioridade}-${chamadoVisivel.categoria}`}
