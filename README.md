@@ -28,7 +28,7 @@ Sistema de gestão de chamados de suporte para ambientes de laboratório. Reúne
 | --- | --- |
 | CLIENTE | Abrir e acompanhar seus chamados, consultar chamados da empresa e interagir nos atendimentos permitidos. |
 | SUPORTE | Atender chamados, participar como técnico, confirmar classificação, acompanhar métricas e vincular clientes pendentes. |
-| ADMIN | Gerenciar usuários, perfis, empresas, clientes pendentes, abrir detalhes e excluir chamados. A interface administrativa tem navegação própria. |
+| ADMIN | Gerenciar usuários, perfis, clientes pendentes, configurações e exclusões de chamados da própria empresa; consultar avaliações, desempenho dos suportes e auditoria. A interface administrativa tem navegação própria, sem participação no atendimento. |
 
 O cliente não altera a própria empresa no perfil. O cadastro público cria contas CLIENTE; contas internas devem ser provisionadas ou gerenciadas por um ADMIN autorizado. Não há credenciais padrão documentadas para acesso.
 
