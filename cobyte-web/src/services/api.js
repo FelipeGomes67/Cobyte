@@ -4,6 +4,10 @@ import { criarResolvedorApi, urlComApi, usaNgrok, falhaDeDisponibilidade, podeRe
 export const CHAVE_TOKEN = 'cobyte-token';
 export const EVENTO_SESSAO_EXPIRADA = 'cobyte-sessao-expirada';
 
+// Remove o token remanescente das versões anteriores sem encerrar a sessão Cobyte.
+try { globalThis.localStorage?.removeItem('labware-token'); }
+catch { /* A limpeza não deve impedir a inicialização quando o armazenamento está bloqueado. */ }
+
 const resolvedor = criarResolvedorApi(import.meta.env.VITE_API_URL);
 export let API_BASE_URL = resolvedor.urls[0];
 export let URL_API = urlComApi(API_BASE_URL);
