@@ -673,7 +673,7 @@ function DetalhesEmAtendimento({
 
               <div className="summary-grid">
                 <div className="summary-item">
-                  <span>SLA Estimado</span>
+                  <span>SLA definido pela empresa</span>
                   <strong>{chamado.sla || 'Sem SLA'}</strong>
                 </div>
                 <div className={`summary-item ${infoSla.excedido ? 'sla-atrasado' : ''}`}>
