@@ -149,7 +149,7 @@ export default function ConfiguracaoEmpresa() {
     {estado.carregando ? <EstadoConteudo tipo="carregando" variante="formulario" mensagem="Carregando configurações..." />
       : estado.erro ? <EstadoConteudo tipo="erro" mensagem={estado.erro} onTentar={() => { setEstado(prev => ({ ...prev, carregando: true })); setTentativa(v => v + 1); }} />
       : <>
-        <div className="panel empresa-identidade"><Building2 size={24} aria-hidden="true" /><div><strong>{usuario.empresaNome || usuario.empresa || 'Sua empresa'}</strong><p>As alterações se aplicam somente a esta empresa.</p></div></div>
+        <div className="panel empresa-identidade"><Building2 size={24} aria-hidden="true" /><strong>{usuario.empresaNome || usuario.empresa || 'Sua empresa'}</strong></div>
         {aviso && <div className="admin-aviso" role="status">{aviso}</div>}
         {erro && <div className="admin-aviso admin-erro" role="alert">{erro}</div>}
         <section className="panel empresa-config-card"><header><Sparkles size={22} aria-hidden="true" /><div><h2>Diretrizes da triagem por IA</h2><p>Descreva o segmento, os processos essenciais e o impacto de suas falhas. A IA considera esse contexto junto ao relato, sem presumir incidentes.</p></div></header>
