@@ -21,6 +21,7 @@ public class TriagemService {
     private final TransactionTemplate tx;
     private final UsuarioRepository usuarios;
     private final AcessoChamadoService acesso;
+    private final AuditoriaService auditoria;
     @Value("${spring.ai.ollama.chat.options.model}") private String modelo;
     public TriagemResponse buscar(Long id, Long usuarioId) {
         return tx.execute(s -> {
@@ -43,6 +44,9 @@ public class TriagemService {
             if (!c.getEmpresa().getId().equals(entrada.contexto().empresaId()))
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Empresa do chamado alterada durante a triagem");
             var ia=classificacoes.findByChamadoId(id).orElseGet(()->ClassificacaoIa.builder().chamado(c).build());
+            var antes = AuditoriaService.valores("categoria", c.getCategoria(), "prioridade", c.getPrioridade(),
+                    "prazoResolucao", c.getPrazoResolucao(), "prazoPrimeiraResposta", c.getPrazoPrimeiraResposta(),
+                    "categoriaSugerida", ia.getCategoriaSugerida(), "prioridadeSugerida", ia.getPrioridadeSugerida(), "justificativa", ia.getJustificativa());
             // Atualiza a classificação do chamado se não possuía categoria ou se usava triagem de fallback inicial
             boolean eraFallback = ia.getJustificativa() != null && (
                     ia.getJustificativa().contains("Triagem padrão aplicada") ||
@@ -66,6 +70,10 @@ public class TriagemService {
             }
             ia.setTecnicoSugerido(null);
             ia.setSlaMetaMinutos(politicaSla.resolver(c.getEmpresa().getId(), r.prioridade()).minutosResolucao());
+            auditoria.registrar(c.getEmpresa().getId(), usuarios.findById(usuarioId).orElseThrow(), "RETRIAGEM_IA", "CHAMADO", c.getProtocolo(), antes,
+                    AuditoriaService.valores("categoria", c.getCategoria(), "prioridade", c.getPrioridade(),
+                            "prazoResolucao", c.getPrazoResolucao(), "prazoPrimeiraResposta", c.getPrazoPrimeiraResposta(),
+                            "categoriaSugerida", ia.getCategoriaSugerida(), "prioridadeSugerida", ia.getPrioridadeSugerida(), "justificativa", ia.getJustificativa()));
             return TriagemResponse.from(classificacoes.save(ia));
         });
     }

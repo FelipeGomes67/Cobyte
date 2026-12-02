@@ -20,6 +20,8 @@ public class ExclusaoChamadoService {
     private final EntityManager em;
     private final FileStorageService arquivos;
     private final EscopoEmpresaService escopo;
+    private final AuditoriaService auditoria;
+    private final com.cobyte.api.repository.UsuarioRepository usuarios;
 
     @Transactional
     @PreAuthorize("hasRole('ADMIN')")
@@ -31,6 +33,9 @@ public class ExclusaoChamadoService {
                 .orElseThrow(() -> new ResourceNotFoundException("Chamado não encontrado"));
         if (!escopo.empresaId(usuarioId).equals(chamado.getEmpresa().getId()))
             throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN, "Acesso negado a outra empresa");
+        auditoria.registrar(chamado.getEmpresa().getId(), usuarios.findById(usuarioId).orElseThrow(), "CHAMADO_EXCLUIDO",
+                "CHAMADO", chamado.getProtocolo(), AuditoriaService.valores("titulo", chamado.getTitulo(),
+                        "status", chamado.getStatus().name(), "idPublico", chamado.getIdPublico().toString()), null);
         // Mensagens referenciam anexos: as tabelas filhas devem ser excluídas nesta ordem.
         for (String entidade : java.util.List.of("Notificacao", "LeituraChamado", "Mensagem",
                 "HistoricoChamado", "PausaSla", "ClassificacaoIa", "Anexo")) {

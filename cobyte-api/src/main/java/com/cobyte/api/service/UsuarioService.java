@@ -20,6 +20,7 @@ public class UsuarioService {
     private final NotificacaoService notificacoes;
     private final EscopoEmpresaService escopo;
     private final org.springframework.security.crypto.password.PasswordEncoder encoder;
+    private final AuditoriaService auditoria;
 
     @Transactional
     @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
@@ -32,9 +33,11 @@ public class UsuarioService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "E-mail já cadastrado");
         if (request.senha().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Senha deve ter até 72 bytes UTF-8");
-        return UsuarioResponse.from(usuarios.saveAndFlush(com.cobyte.api.model.entity.Usuario.builder()
+        var salvo = usuarios.saveAndFlush(com.cobyte.api.model.entity.Usuario.builder()
                 .nome(request.nome().trim()).email(email).senhaHash(encoder.encode(request.senha()))
-                .perfil(request.perfil()).empresa(empresa).aprovado(true).build()));
+                .perfil(request.perfil()).empresa(empresa).aprovado(true).build());
+        auditar(administradorId, salvo, "USUARIO_CRIADO", null);
+        return UsuarioResponse.from(salvo);
     }
 
     @Transactional
@@ -43,8 +46,10 @@ public class UsuarioService {
         var usuario = usuarios.buscarParaAprovacao(id).orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado"));
         escopo.exigirUsuarioDaEmpresa(usuario, administradorId);
         exigirPapelGerenciavel(usuario.getPerfil());
+        var antes = AuditoriaService.usuario(usuario);
         if (usuario.isAprovado() != ativo) usuario.revogarSessoes();
         usuario.setAprovado(ativo);
+        auditar(administradorId, usuario, ativo ? "ACESSO_LIBERADO" : "ACESSO_BLOQUEADO", antes);
         return UsuarioResponse.from(usuarios.save(usuario));
     }
 
@@ -84,10 +89,12 @@ public class UsuarioService {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Empresa inativa");
             }
         }
+        var antes = AuditoriaService.usuario(usuario);
         if (usuario.getPerfil() != request.perfil() || usuario.getEmpresa() == null
                 || !usuario.getEmpresa().getId().equals(request.empresaId())) usuario.revogarSessoes();
         usuario.setPerfil(request.perfil());
         usuario.setEmpresa(empresa);
+        auditar(administradorId, usuario, "PERFIL_ALTERADO", antes);
         return UsuarioResponse.from(usuarios.save(usuario));
     }
 
@@ -113,10 +120,17 @@ public class UsuarioService {
         if (!empresa.isAtiva()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Empresa inativa");
         }
+        var antes = AuditoriaService.usuario(usuario);
         usuario.setAprovado(true);
         usuario.revogarSessoes();
         var salvo = usuarios.save(usuario);
+        auditar(operadorId, salvo, "USUARIO_APROVADO", antes);
         notificacoes.emitirAprovacaoCadastro(salvo, empresa.getNome());
         return UsuarioResponse.from(salvo);
+    }
+
+    private void auditar(Long operadorId, com.cobyte.api.model.entity.Usuario alvo, String acao, java.util.Map<String, Object> antes) {
+        auditoria.registrar(alvo.getEmpresa().getId(), usuarios.findById(operadorId).orElseThrow(), acao,
+                "USUARIO", alvo.getId().toString(), antes, AuditoriaService.usuario(alvo));
     }
 }

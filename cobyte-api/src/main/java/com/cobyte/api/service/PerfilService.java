@@ -32,6 +32,7 @@ public class PerfilService {
     private final com.cobyte.api.repository.EmpresaRepository empresas;
     private final Path diretorioFotos;
     private final ArquivosCompartilhadosService compartilhados;
+    private final AuditoriaService auditoria;
 
     public record FotoPerfilDownload(Resource recurso, MediaType mediaType) {}
 
@@ -40,24 +41,13 @@ public class PerfilService {
                          PasswordEncoder encoder,
                          com.cobyte.api.repository.EmpresaRepository empresas,
                          @Value("${cobyte.uploads.diretorio-fotos:./uploads/fotos}") String diretorioFotos,
-                         ArquivosCompartilhadosService compartilhados) {
+                         ArquivosCompartilhadosService compartilhados, AuditoriaService auditoria) {
+        this.auditoria = auditoria;
         this.compartilhados = compartilhados;
         this.usuarios = usuarios;
         this.encoder = encoder;
         this.empresas = empresas;
         this.diretorioFotos = Path.of(diretorioFotos).toAbsolutePath().normalize();
-    }
-
-    public PerfilService(UsuarioRepository usuarios, PasswordEncoder encoder,
-                         com.cobyte.api.repository.EmpresaRepository empresas, String diretorioFotos) {
-        this(usuarios, encoder, empresas, diretorioFotos, null);
-    }
-
-    // Construtor para compatibilidade com testes unitários
-    public PerfilService(UsuarioRepository usuarios,
-                         PasswordEncoder encoder,
-                         com.cobyte.api.repository.EmpresaRepository empresas) {
-        this(usuarios, encoder, empresas, "./uploads/fotos");
     }
 
     @Transactional(readOnly = true)
@@ -127,9 +117,11 @@ public class PerfilService {
         var empresa = empresas.buscarAtivaPorCnpj(normalizarCnpj(r.cnpj()))
                 .orElseThrow(() -> new ResourceNotFoundException("Empresa não encontrada"));
         if (!empresa.isAtiva()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Empresa inativa");
-        return PerfilResponse.from(usuarios.saveAndFlush(Usuario.builder().nome(r.nome().trim())
+        var salvo = usuarios.saveAndFlush(Usuario.builder().nome(r.nome().trim())
                 .email(email).senhaHash(encoder.encode(r.senha())).perfil(PerfilUsuario.CLIENTE).empresa(empresa).aprovado(false)
-                .empresaInformada(r.empresaInformada() == null ? null : r.empresaInformada().trim()).build()));
+                .empresaInformada(r.empresaInformada() == null ? null : r.empresaInformada().trim()).build());
+        auditoria.registrar(empresa.getId(), salvo, "CADASTRO_SOLICITADO", "USUARIO", salvo.getId().toString(), null, AuditoriaService.usuario(salvo));
+        return PerfilResponse.from(salvo);
     }
 
     @Transactional(readOnly = true)

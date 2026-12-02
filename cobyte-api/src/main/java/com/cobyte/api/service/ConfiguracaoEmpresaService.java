@@ -26,6 +26,7 @@ public class ConfiguracaoEmpresaService {
     private final PoliticaSlaService sla;
     private final GeradorDiretrizesIaService gerador;
     private final UsuarioRepository usuarios;
+    private final AuditoriaService auditoria;
 
     public com.cobyte.api.dto.DadosAssistenteEmpresa assistente(Long usuarioId) {
         var empresa = empresas.findById(escopo.empresaId(usuarioId)).orElseThrow();
@@ -35,11 +36,14 @@ public class ConfiguracaoEmpresaService {
     @Transactional
     public com.cobyte.api.dto.DadosAssistenteEmpresa assistente(Long usuarioId, com.cobyte.api.dto.DadosAssistenteEmpresa dados) {
         var empresa = bloquear(usuarioId);
+        var antes = com.cobyte.api.dto.DadosAssistenteEmpresa.from(empresa.getAssistente());
         empresa.setAssistente(com.cobyte.api.model.entity.AssistenteEmpresa.builder()
                 .ramo(dados.ramo()).ramoOutro(dados.ramoOutro()).regimeOperacao(dados.regimeOperacao())
                 .sistemasCriticos(dados.sistemasCriticos()).sistemasInternos(dados.sistemasInternos())
                 .informacoesAdicionais(dados.informacoesAdicionais()).build());
         empresas.flush();
+        auditar(usuarioId, empresa, "ASSISTENTE_ALTERADO", "ASSISTENTE_IA", "assistente",
+                AuditoriaService.valores("dados", antes), AuditoriaService.valores("dados", dados));
         return com.cobyte.api.dto.DadosAssistenteEmpresa.from(empresa.getAssistente());
     }
 
@@ -72,7 +76,10 @@ public class ConfiguracaoEmpresaService {
     public InstrucoesIaEmpresaResponse instrucoes(Long usuarioId, AtualizarInstrucoesIaRequest request) {
         var e = bloquear(usuarioId);
         String texto = request.instrucoesIa().trim();
+        var antes = AuditoriaService.valores("instrucoesIa", e.getInstrucoesIa());
         e.setInstrucoesIa(texto.isEmpty() ? null : texto);
+        auditar(usuarioId, e, "DIRETRIZES_ALTERADAS", "DIRETRIZES_IA", "diretrizes", antes,
+                AuditoriaService.valores("instrucoesIa", e.getInstrucoesIa()));
         return new InstrucoesIaEmpresaResponse(e.getId(), e.getInstrucoesIa());
     }
 
@@ -85,11 +92,14 @@ public class ConfiguracaoEmpresaService {
     public PoliticaSlaEmpresaResponse configurar(Long usuarioId, Prioridade prioridade, AtualizarPoliticaSlaRequest request) {
         exigirPrioridade(prioridade);
         var e = bloquear(usuarioId);
+        var antes = resposta(e.getId(), prioridade);
         var p = politicas.findByEmpresaIdAndPrioridade(e.getId(), prioridade)
                 .orElseGet(() -> EmpresaPoliticaSla.builder().empresa(e).prioridade(prioridade).build());
         p.setMinutosPrimeiraResposta(request.minutosPrimeiraResposta());
         p.setMinutosResolucao(request.minutosResolucao());
         politicas.saveAndFlush(p);
+        auditar(usuarioId, e, "SLA_ALTERADO", "SLA", prioridade.name(),
+                AuditoriaService.valores("politica", antes), AuditoriaService.valores("politica", resposta(e.getId(), prioridade)));
         return resposta(e.getId(), prioridade);
     }
 
@@ -97,8 +107,11 @@ public class ConfiguracaoEmpresaService {
     public PoliticaSlaEmpresaResponse restaurar(Long usuarioId, Prioridade prioridade) {
         exigirPrioridade(prioridade);
         var e = bloquear(usuarioId);
+        var antes = resposta(e.getId(), prioridade);
         politicas.findByEmpresaIdAndPrioridade(e.getId(), prioridade).ifPresent(politicas::delete);
         politicas.flush();
+        auditar(usuarioId, e, "SLA_RESTAURADO", "SLA", prioridade.name(),
+                AuditoriaService.valores("politica", antes), AuditoriaService.valores("politica", resposta(e.getId(), prioridade)));
         return resposta(e.getId(), prioridade);
     }
 
@@ -116,5 +129,10 @@ public class ConfiguracaoEmpresaService {
     private void exigirPrioridade(Prioridade p) {
         if (p == null || p == Prioridade.MELHORIA)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Melhoria permanece sem SLA");
+    }
+
+    private void auditar(Long usuarioId, Empresa empresa, String acao, String entidade, String referencia,
+                         java.util.Map<String, Object> antes, java.util.Map<String, Object> depois) {
+        auditoria.registrar(empresa.getId(), usuarios.findById(usuarioId).orElseThrow(), acao, entidade, referencia, antes, depois);
     }
 }
