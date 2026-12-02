@@ -8,6 +8,7 @@ import Sidebar from './Sidebar';
 import ProfileMenu from './ProfileMenu';
 import NotificationDropdown from './NotificationDropdown';
 import ConfirmDialog from '../common/ConfirmDialog';
+import ProvedorToast from '../common/ProvedorToast';
 import AvisoEmpresaPendente from '../common/AvisoEmpresaPendente';
 import { empresaPendente } from '../../utils/acessoUsuario';
 import { useAutenticacao } from '../../hooks/useAuth';
@@ -103,6 +104,7 @@ export default function AppLayout() {
   const ehDashboard = location.pathname === '/dashboard' || location.pathname.startsWith('/dashboard/');
 
   return (
+    <ProvedorToast>
     <div className={`app-shell ${isReportsPage ? 'app-shell--reports' : ''} ${ehDashboard ? 'app-shell--dashboard' : ''}`}>
       <a className="skip-link" href="#conteudo-principal">Pular para o conteúdo</a>
       <Sidebar sidebarRef={menuRef} mobile={telaPequena} inert={logoutOpen} open={menuOpen} onNavigate={() => setMenuOpen(false)} user={user} onRequestLogout={() => { setMenuOpen(false); setLogoutOpen(true); }} />
@@ -145,5 +147,6 @@ export default function AppLayout() {
       </main>
       <ConfirmDialog open={logoutOpen} title="Sair da conta?" message="Sua sessão será encerrada neste dispositivo." confirmLabel="Sair da conta" onCancel={() => setLogoutOpen(false)} onConfirm={leaveAccount} />
     </div>
+    </ProvedorToast>
   );
 }

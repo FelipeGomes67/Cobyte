@@ -3,6 +3,9 @@ import { Pause } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { transcreverAudio } from '../../services/sttService';
 import { criarChamadoApi } from '../../services/ticketService';
+import { useToast } from '../../hooks/useToast';
+import { registrarChamadoEConfirmar } from '../../utils/confirmacaoCriacaoChamado';
+import ProgressoCriacaoChamado from './ProgressoCriacaoChamado';
 import '../../css/FormularioNovoChamado.css';
 
 const MAX_ARQUIVO_BYTES = 10 * 1024 * 1024; // 10 MB individual
@@ -10,6 +13,13 @@ const MAX_TOTAL_BYTES = 10 * 1024 * 1024; // 10 MB total (arquivos + áudio)
 
 export default function FormularioNovoChamado({ modoInicial = 'texto' }) {
   const navigate = useNavigate();
+  const notificar = useToast();
+  const envioEmCurso = useRef(false);
+  const montado = useRef(true);
+  useEffect(() => {
+    montado.current = true;
+    return () => { montado.current = false; };
+  }, []);
   const [modo, setModo] = useState(modoInicial);
   const [textos, setTextos] = useState({ trans: '', desc: '' });
   const [arquivos, setArquivos] = useState([]);
@@ -308,6 +318,7 @@ export default function FormularioNovoChamado({ modoInicial = 'texto' }) {
 
   const submit = async (e) => {
     e.preventDefault();
+    if (envioEmCurso.current || enviando || transcrevendo || solicitandoMicrofone) return;
     setErroGeral('');
 
     const texto = modo === 'voz' ? textos.trans.trim() : textos.desc.trim();
@@ -338,24 +349,23 @@ export default function FormularioNovoChamado({ modoInicial = 'texto' }) {
       return;
     }
 
+    envioEmCurso.current = true;
     setEnviando(true);
 
     try {
-      const criado = await criarChamadoApi({
+      await registrarChamadoEConfirmar({ criar: criarChamadoApi, notificar, navegar: navigate, ativo: () => montado.current, dados: {
         descricao: texto,
         origem: modo === 'voz' ? 'AUDIO_VOZ' : 'PORTAL_TEXTO',
         duracaoAudioSegundos: modo === 'voz' && tempo > 0 ? tempo : null,
         arquivos,
         audio: audioFinal,
-      });
-
-      // Abre o resultado da criação, inclusive quando a triagem cancelou o chamado.
-      navigate('/chamados/' + criado.id);
+      } });
     } catch (err) {
       console.error('Erro ao criar chamado:', err);
-      setErroGeral(err.message || 'Não foi possível registrar o chamado. Tente novamente.');
+      if (montado.current) setErroGeral(err.message || 'Não foi possível registrar o chamado. Tente novamente.');
     } finally {
-      setEnviando(false);
+      envioEmCurso.current = false;
+      if (montado.current) setEnviando(false);
     }
   };
 
@@ -364,7 +374,9 @@ export default function FormularioNovoChamado({ modoInicial = 'texto' }) {
   const modoVozSemTranscricao = modo === 'voz' && !textos.trans.trim();
 
   return (
-    <div className="novo-chamado-container">
+    <>
+    <ProgressoCriacaoChamado aberto={enviando} />
+    <div className="novo-chamado-container" inert={enviando}>
       <header className="novo-chamado-header">
         <span className="subtitulo-app">Suporte Cobyte</span>
         <h1>Novo Chamado</h1>
@@ -640,5 +652,6 @@ export default function FormularioNovoChamado({ modoInicial = 'texto' }) {
         </div>
       </form>
     </div>
+    </>
   );
 }
