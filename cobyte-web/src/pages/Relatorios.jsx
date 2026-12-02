@@ -4,6 +4,7 @@ import { BarrasResumo } from "../components/reports/ResumoEmpresa";
 import { useState } from "react";
 import { Check, Clock3, Star } from "lucide-react";
 import { useTickets } from "../hooks/useTickets";
+import { correspondeTecnico, opcoesTecnicos } from '../utils/filtroTecnicos';
 import EvolucaoMensalChart from "../components/reports/EvolucaoMensalChart";
 import {
   getAxisScale,
@@ -170,12 +171,10 @@ export default function ReportsPage() {
   const [tecnico, setTecnico] = useState("");
   const [inicio, setInicio] = useState("");
   const [fim, setFim] = useState("");
-  const tecnicos = [
-    ...new Set(todos.map((t) => t.assigneeName).filter(Boolean)),
-  ].sort();
+  const tecnicos = opcoesTecnicos(todos);
   const tickets = todos.filter(
     (t) =>
-      (!tecnico || t.assigneeName === tecnico) &&
+      correspondeTecnico(t, tecnico) &&
       (!inicio || t.createdAt?.slice(0, 10) >= inicio) &&
       (!fim || t.createdAt?.slice(0, 10) <= fim),
   );
@@ -219,7 +218,7 @@ export default function ReportsPage() {
           <select value={tecnico} onChange={(e) => setTecnico(e.target.value)}>
             <option value="">Todos</option>
             {tecnicos.map((n) => (
-              <option key={n}>{n}</option>
+              <option key={n.valor} value={n.valor}>{n.nome}</option>
             ))}
           </select>
         </label>

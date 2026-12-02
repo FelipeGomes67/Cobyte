@@ -1,5 +1,6 @@
 import { useEstadoUrl } from '../../hooks/useEstadoUrl';
 import { correspondeFiltroSla } from '../../utils/sla';
+import { correspondeTecnico, opcoesTecnicos } from '../../utils/filtroTecnicos';
 import { useEffect, useId, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import ChamadoBadge from './ChamadoBadge';
@@ -53,13 +54,13 @@ export default function TabelaChamados({ tickets = [], query, onSearch, titulo =
   const status = Object.values(STATUS_VISUAL).filter(item => todosStatus || historico === ['Resolvido', 'Fechado', 'Cancelado'].includes(item.nome));
   const prioridades = [...Object.values(PRIORIDADE_VISUAL), { nome: 'Não aplicável', cor: '#475569' }];
   const cards = porPrioridade ? prioridades : status;
-  const responsaveis = [...new Set(tickets.map(t => texto(t.responsavel)))].sort();
+  const responsaveis = opcoesTecnicos(tickets);
   const filtrados = tickets.filter(t =>
     normalizar([t.protocolo, t.id, t.titulo, t.title].join(' ')).includes(normalizar(query)) &&
     (!filtros.status || t.status === filtros.status) &&
     (!filtros.prioridade || (t.prioridade || t.priority) === filtros.prioridade) &&
     (!filtros.origem || origem(t) === filtros.origem) &&
-    (ocultarFiltroResponsavel || !filtros.responsavel || texto(t.responsavel) === filtros.responsavel) &&
+    (ocultarFiltroResponsavel || correspondeTecnico(t, filtros.responsavel)) &&
     (ocultarEmpresa || !filtros.empresa || texto(t.empresa) === filtros.empresa) &&
     correspondeFiltroSla(t, filtros.sla, agora) &&
     (!filtros.mensagem || Boolean(t.temNovaMensagem) === (filtros.mensagem === 'sim')) &&
@@ -93,7 +94,7 @@ export default function TabelaChamados({ tickets = [], query, onSearch, titulo =
       <input aria-label="Buscar chamado" placeholder="Buscar por título ou código #..." value={query} onChange={e => { onSearch(e.target.value); }} />
       {[['status', 'Status', status.map(s => s.nome)], ['prioridade', 'Prioridade', prioridades.map(p => p.nome)], ['origem', 'Origem', ['Voz', 'Texto']], ['responsavel', 'Responsável', responsaveis]].filter(([campo]) => !ocultarFiltroResponsavel || campo !== 'responsavel').map(([campo, label, opcoes]) =>
         <select key={campo} aria-label={label} value={filtros[campo]} onChange={e => alterar(campo, e.target.value)}>
-          <option value="">{label}: todos</option>{opcoes.map(opcao => <option key={opcao}>{opcao}</option>)}
+          <option value="">{label}: todos</option>{opcoes.map(opcao => <option key={opcao.valor ?? opcao} value={opcao.valor ?? opcao}>{opcao.nome ?? opcao}</option>)}
         </select>)}
       <button type="button" aria-expanded={avancado} aria-controls={painelId} onClick={() => setAvancado(!avancado)}>Filtro avançado{totalAvancados ? ' (' + totalAvancados + ')' : ''}</button>
       <button type="button" onClick={limparFiltros}>Limpar filtros</button>
