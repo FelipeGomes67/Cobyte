@@ -19,6 +19,8 @@ Sistema de gestão de chamados de suporte para ambientes de laboratório. Reúne
 - Perfil com edição de dados, foto com recorte e zoom, layout responsivo e alteração de senha. O salvamento da foto aguarda sua preparação e confirma o perfil e a leitura da imagem na API antes de mostrar sucesso.
 - Recuperação de senha por e-mail em três etapas: solicitar o código, validá-lo na tela “Confira seu e-mail” e cadastrar a nova senha na próxima tela. O código de 6 dígitos expira em 10 minutos e fica bloqueado após 5 erros. A validação gera uma autorização temporária de uso único; a troca da senha revoga as sessões anteriores.
 - Administração de usuários, perfis, vínculos de empresa e exclusão definitiva de chamados e registros associados.
+- O assistente de preenchimento permite salvar ramo, regime de funcionamento, sistemas essenciais, sistemas internos e particularidades por empresa. O ADMIN pode salvar um preenchimento parcial e retomá-lo depois, inclusive o ramo personalizado “Outro”. Use **Salvar dados do assistente** para guardar os campos; para alterar a triagem, gere o rascunho, revise e clique em **Salvar diretrizes**. As diretrizes anteriores permanecem em uso até essa confirmação.
+- Skeletons responsivos indicam o carregamento de listagens, indicadores, detalhes, relatórios e configurações, com suporte a leitores de tela e preferência por movimento reduzido.
 
 ### Perfis de acesso
 
