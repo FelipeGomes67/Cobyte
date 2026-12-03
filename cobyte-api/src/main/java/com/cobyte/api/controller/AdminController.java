@@ -53,7 +53,7 @@ public class AdminController {
             @RequestParam(required = false) PerfilUsuario perfil, @RequestParam(defaultValue = "0") int page,
             @org.springframework.security.core.annotation.AuthenticationPrincipal org.springframework.security.oauth2.jwt.Jwt jwt) {
         return PaginaResponse.from(usuarios.listarAdministracao(busca.trim(), perfil, escopo.empresaId(com.cobyte.api.config.UsuarioLogado.id(jwt)),
-                PageRequest.of(Math.max(0, page), 20, Sort.by("id").descending())).map(UsuarioResponse::from));
+                PageRequest.of(Math.max(0, page), 20)).map(UsuarioResponse::from));
     }
 
     public record EmpresaAdministracao(Long id, String nome, String cnpj, boolean ativa) {}

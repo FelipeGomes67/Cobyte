@@ -11,6 +11,11 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
             select u from Usuario u where u.empresa.id = :empresaId and (:perfil is null or u.perfil = :perfil)
             and (:busca = '' or lower(u.nome) like lower(concat('%', :busca, '%'))
                  or lower(u.email) like lower(concat('%', :busca, '%')))
+            order by case
+                when u.perfil = com.cobyte.api.model.enums.PerfilUsuario.ADMIN then 0
+                when u.perfil = com.cobyte.api.model.enums.PerfilUsuario.SUPORTE then 1
+                when u.perfil = com.cobyte.api.model.enums.PerfilUsuario.CLIENTE then 2
+                else 3 end, lower(u.nome), u.id
             """)
     org.springframework.data.domain.Page<Usuario> listarAdministracao(
             @org.springframework.data.repository.query.Param("busca") String busca,
