@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { filtrarChamadosPorVisao } from "../utils/listagemChamados";
 import EstadoConteudo from "../components/common/EstadoConteudo";
 import { useEstadoUrl } from "../hooks/useEstadoUrl";
-import { useTickets } from "../hooks/useTickets";
+import { useListaChamados } from "../hooks/useListaChamados";
 import { useNavigate } from "react-router-dom";
 import { useAutenticacao } from "../hooks/useAuth";
 import TabelaChamados from "../components/ticket/TabelaChamados";
@@ -26,8 +25,8 @@ export function TicketsPage({ mode }) {
   const {
     tickets: chamadosApi,
     loading,
-    error,
-  } = useTickets(mode === "history" ? "empresa" : "pessoal", tentativa);
+    error, remoto,
+  } = useListaChamados(mode === "history" ? "historico" : mode === "mine" ? "meus" : "ativos", tentativa);
   const navigate = useNavigate();
   const { usuario: user } = useAutenticacao();
   const ehSuporte =
@@ -36,7 +35,7 @@ export function TicketsPage({ mode }) {
     user?.perfil === "ADMIN";
   const ehCliente = user?.perfil === "CLIENTE" || user?.role === "client";
 
-  const tickets = filtrarChamadosPorVisao(chamadosApi, user, mode);
+  const tickets = chamadosApi;
   const title =
     mode === "history"
       ? "Histórico de chamados"
@@ -59,9 +58,7 @@ export function TicketsPage({ mode }) {
         description="Acompanhe solicitações e atualizações da equipe de suporte."
         action={createButton}
       />
-      {loading && (
-        <EstadoConteudo tipo="carregando" mensagem="Carregando chamados..." />
-      )}
+
       {error && (
         <EstadoConteudo
           tipo="erro"
@@ -69,8 +66,9 @@ export function TicketsPage({ mode }) {
           onTentar={() => setTentativa((v) => v + 1)}
         />
       )}
-      {!loading && (!error || chamadosApi.length > 0) && (
+      {(
         <TabelaChamados
+          remoto={remoto} carregando={loading} tamanhoPagina={20}
           ocultarEmpresa
           ocultarFiltroResponsavel={
             mode === "mine" || (!ehSuporte && mode !== "history")

@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { useAutenticacao } from '../hooks/useAuth';
 import { Trash2 } from 'lucide-react';
 import api from '../services/api';
-import { useTickets } from '../hooks/useTickets';
+import { useListaChamados } from '../hooks/useListaChamados';
 import { useEstadoUrl } from '../hooks/useEstadoUrl';
 import { excluirChamadosEmLote } from '../utils/exclusaoChamados';
 import EstadoConteudo from '../components/common/EstadoConteudo';
@@ -14,7 +14,7 @@ export default function ChamadosAdmin() {
   const { usuario } = useAutenticacao();
   const [busca, setBusca] = useEstadoUrl('busca', '');
   const [tentativa, setTentativa] = useState(0);
-  const { tickets, loading, error } = useTickets('pessoal', tentativa);
+  const { tickets, loading, error, remoto } = useListaChamados('todos', tentativa);
   const [excluidos, setExcluidos] = useState([]);
   const [selecionados, setSelecionados] = useState([]);
   const [confirmacao, setConfirmacao] = useState(null);
@@ -23,7 +23,12 @@ export default function ChamadosAdmin() {
   const [resultado, setResultado] = useState(null);
   const emCurso = useRef(false);
   const disponiveis = tickets.filter(c => !excluidos.includes(String(c.id)));
-  const marcados = disponiveis.filter(c => selecionados.includes(String(c.id)));
+  const [registrosSelecionados, setRegistrosSelecionados] = useState({});
+  const marcados = selecionados.map(id => registrosSelecionados[id]).filter(Boolean);
+  function selecionar(ids) {
+    setRegistrosSelecionados(anteriores => ({ ...anteriores, ...Object.fromEntries(disponiveis.filter(c => ids.includes(String(c.id))).map(c => [String(c.id), c])) }));
+    setSelecionados(ids);
+  }
 
   async function excluir() {
     if (!confirmacao?.length || emCurso.current) return;
@@ -70,13 +75,14 @@ export default function ChamadosAdmin() {
         <ul>{resultado.avisos.map((c, indice) => <li key={c.id + ':' + indice}><strong>{c.protocolo}</strong>: {c.mensagem}</li>)}</ul>
       </details>}
     </div>}
-    {loading && <EstadoConteudo tipo="carregando" mensagem="Carregando chamados..." />}
+
     {error && <EstadoConteudo tipo="erro" mensagem={error} onTentar={() => setTentativa(v => v + 1)} />}
-    {!loading && (!error || tickets.length > 0) && <TabelaChamados
+    {<TabelaChamados
+      remoto={remoto} carregando={loading}
       tickets={disponiveis}
       query={busca} onSearch={setBusca} ocultarEmpresa todosStatus rotaBase="/admin/chamados" tamanhoPagina={20}
       titulo="Chamados para gerenciamento"
-      selecao={{ ids: marcados.map(c => String(c.id)), onAlterar: setSelecionados, desabilitada: excluindo,
+      selecao={{ ids: marcados.map(c => String(c.id)), onAlterar: selecionar, desabilitada: excluindo,
         onExcluir: () => setConfirmacao([...marcados]) }}
       renderAcao={c => <button type="button" className="chamados-admin-excluir" disabled={excluindo}
         onClick={() => setConfirmacao([c])} aria-label={'Excluir chamado ' + c.protocolo}>

@@ -27,7 +27,7 @@ function diaLocal(valor) {
   return [instante.getFullYear(), String(instante.getMonth() + 1).padStart(2, '0'), String(instante.getDate()).padStart(2, '0')].join('-');
 }
 
-export default function TabelaChamados({ tickets = [], query, onSearch, titulo = 'Solicitações', rotaBase = '/chamados', historico = false, porPrioridade = false, ocultarFiltroResponsavel = false, ocultarEmpresa = false, todosStatus = false, renderAcao, vincularCodigo = true, permitirDetalhes = true, tamanhoPagina = 0, selecao = null }) {
+export default function TabelaChamados({ tickets = [], query, onSearch, titulo = 'Solicitações', rotaBase = '/chamados', historico = false, porPrioridade = false, ocultarFiltroResponsavel = false, ocultarEmpresa = false, todosStatus = false, renderAcao, vincularCodigo = true, permitirDetalhes = true, tamanhoPagina = 0, selecao = null, remoto = null, carregando = false }) {
   const navegar = useNavigate();
   const [filtros, setFiltros] = useEstadoUrl('filtros', filtrosIniciais);
   const [paginaTexto, setPaginaTexto] = useEstadoUrl('pagina', '1');
@@ -53,9 +53,9 @@ export default function TabelaChamados({ tickets = [], query, onSearch, titulo =
   const alterar = (campo, valor) => { setFiltros(anterior => ({ ...anterior, [campo]: valor })); };
   const status = Object.values(STATUS_VISUAL).filter(item => todosStatus || historico === ['Resolvido', 'Fechado', 'Cancelado'].includes(item.nome));
   const prioridades = [...Object.values(PRIORIDADE_VISUAL), { nome: 'Não aplicável', cor: '#475569' }];
-  const cards = porPrioridade ? prioridades : status;
-  const responsaveis = opcoesTecnicos(tickets);
-  const filtrados = tickets.filter(t =>
+  const cards = porPrioridade ? prioridades.map(p => p.nome === 'Não aplicável' ? { ...p, nome: 'Cancelado' } : p) : status;
+  const responsaveis = remoto?.responsaveis || opcoesTecnicos(tickets);
+  const filtrados = remoto ? tickets : tickets.filter(t =>
     normalizar([t.protocolo, t.id, t.titulo, t.title].join(' ')).includes(normalizar(query)) &&
     (!filtros.status || t.status === filtros.status) &&
     (!filtros.prioridade || (t.prioridade || t.priority) === filtros.prioridade) &&
@@ -66,10 +66,10 @@ export default function TabelaChamados({ tickets = [], query, onSearch, titulo =
     (!filtros.mensagem || Boolean(t.temNovaMensagem) === (filtros.mensagem === 'sim')) &&
     (!filtros.inicio || diaLocal(historico ? t.canceladoEm || t.resolvidoEm || t.resolvedAt : t.abertoEm || t.createdAt) >= filtros.inicio) &&
     (!filtros.fim || (diaLocal(historico ? t.canceladoEm || t.resolvidoEm || t.resolvedAt : t.abertoEm || t.createdAt) !== '' && diaLocal(historico ? t.canceladoEm || t.resolvidoEm || t.resolvedAt : t.abertoEm || t.createdAt) <= filtros.fim)));
-  const totalPaginas = tamanhoPagina ? Math.max(1, Math.ceil(filtrados.length / tamanhoPagina)) : 1;
-  const pagina = Math.min(totalPaginas, Math.max(1, Number.parseInt(paginaTexto, 10) || 1));
+  const totalPaginas = remoto ? Math.max(1, remoto.totalPages) : tamanhoPagina ? Math.max(1, Math.ceil(filtrados.length / tamanhoPagina)) : 1;
+  const pagina = remoto ? remoto.number + 1 : Math.min(totalPaginas, Math.max(1, Number.parseInt(paginaTexto, 10) || 1));
   const inicio = tamanhoPagina ? (pagina - 1) * tamanhoPagina : 0;
-  const visiveis = tamanhoPagina ? filtrados.slice(inicio, inicio + tamanhoPagina) : filtrados;
+  const visiveis = remoto ? tickets : tamanhoPagina ? filtrados.slice(inicio, inicio + tamanhoPagina) : filtrados;
   const idsSelecionados = new Set((selecao?.ids || []).map(String));
   const todosDaPagina = visiveis.length > 0 && visiveis.every(t => idsSelecionados.has(String(t.id)));
   const parteDaPagina = visiveis.some(t => idsSelecionados.has(String(t.id))) && !todosDaPagina;
@@ -86,9 +86,9 @@ export default function TabelaChamados({ tickets = [], query, onSearch, titulo =
     if (marcar) novos.add(String(chamado.id)); else novos.delete(String(chamado.id));
     selecao.onAlterar([...novos]);
   }
-  return <div className="lista-chamados">
+  return <div className="lista-chamados" aria-busy={carregando}>
     <div className="chamados-contadores">{cards.map(item => <article key={item.nome} style={{ '--contador-cor': item.cor }}>
-      <span>{item.nome}</span><strong>{tickets.filter(t => (porPrioridade ? t.prioridade || t.priority : t.status) === item.nome).length}</strong>
+      <span>{item.nome}</span><strong>{(remoto ? (porPrioridade ? remoto.prioridades : remoto.status)[item.nome] || 0 : tickets.filter(t => (porPrioridade ? t.prioridade || t.priority : t.status) === item.nome).length)}</strong>
     </article>)}</div>
     <div className="chamados-filtros">
       <input aria-label="Buscar chamado" placeholder="Buscar por título ou código #..." value={query} onChange={e => { onSearch(e.target.value); }} />
@@ -154,9 +154,9 @@ export default function TabelaChamados({ tickets = [], query, onSearch, titulo =
         <td>{t.slaTempoRestanteFormatado || '—'}</td><td><ChamadoBadge valor={t.status} /></td>
         <td>{renderAcao ? renderAcao(t) : permitirDetalhes ? <Link aria-label={"Ver detalhes do chamado " + (t.protocolo || t.id)} className="chamado-ver-detalhes" to={rotaBase + '/' + encodeURIComponent(t.id)}>Ver detalhes</Link> : null}</td>
       </tr>)}</tbody>
-    </table></div>{!filtrados.length && <div className="empty-state">Nenhum chamado encontrado.</div>}
+    </table></div>{carregando && <div className="empty-state" role="status">Carregando chamados...</div>}{!carregando && !filtrados.length && <div className="empty-state">Nenhum chamado encontrado.</div>}
     <footer className="chamados-rodape">
-      <span aria-live="polite">Mostrando {filtrados.length ? inicio + 1 : 0}–{inicio + visiveis.length} de {filtrados.length} chamados{filtrados.length !== tickets.length ? ' (' + tickets.length + ' no total)' : ''}</span>
+      <span aria-live="polite">Mostrando {filtrados.length ? inicio + 1 : 0}–{inicio + visiveis.length} de {remoto ? remoto.totalElements : filtrados.length} chamados{!remoto && filtrados.length !== tickets.length ? ' (' + tickets.length + ' no total)' : ''}</span>
       {tamanhoPagina > 0 && <nav className="chamados-paginacao" aria-label="Paginação dos chamados">
         <button type="button" disabled={pagina === 1} onClick={() => setPaginaTexto(String(pagina - 1))}>Anterior</button>
         <span>Página {pagina} de {totalPaginas}</span>

@@ -20,6 +20,7 @@ export function useEstadoUrl(chave, inicial) {
     setParametros(anteriores => {
       const novo = typeof proximo === 'function' ? proximo(ler(anteriores)) : proximo;
       const copia = new URLSearchParams(anteriores);
+      if (['filtros', 'busca'].includes(chave)) copia.delete('pagina');
       if (JSON.stringify(novo) === JSON.stringify(inicial)) copia.delete(chave);
       else copia.set(chave, typeof novo === 'string' ? novo : JSON.stringify(novo));
       return copia;

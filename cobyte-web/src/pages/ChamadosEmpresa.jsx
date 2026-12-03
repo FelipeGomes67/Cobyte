@@ -1,9 +1,8 @@
-import { chamadosEmAndamento } from "../utils/listagemChamados";
 import EstadoConteudo from "../components/common/EstadoConteudo";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useAutenticacao } from "../hooks/useAuth";
-import { useTickets } from "../hooks/useTickets";
+import { useListaChamados } from "../hooks/useListaChamados";
 import { useEstadoUrl } from "../hooks/useEstadoUrl";
 import TabelaChamados from "../components/ticket/TabelaChamados";
 import "../css/ChamadosEmpresa.css";
@@ -16,10 +15,10 @@ export default function ChamadosEmpresa() {
       : usuario?.empresa;
   const [busca, definirBusca] = useEstadoUrl("busca", "");
   const [tentativa, definirTentativa] = useState(0);
-  const { tickets: lista, loading, error } = useTickets("empresa", tentativa);
+  const { tickets: lista, loading, error, remoto } = useListaChamados("ativos", tentativa);
   const dados = { chamados: lista, carregando: loading, erro: error };
 
-  const chamados = chamadosEmAndamento(dados.chamados);
+  const chamados = dados.chamados;
 
   return (
     <div className="chamados-empresa-page">
@@ -37,26 +36,16 @@ export default function ChamadosEmpresa() {
           Novo chamado
         </Link>
       </div>
-      {dados.erro && dados.chamados.length > 0 && (
+      {dados.erro && (
         <EstadoConteudo
           tipo="erro"
           mensagem={dados.erro}
           onTentar={() => definirTentativa((v) => v + 1)}
         />
       )}
-      {dados.carregando ? (
-        <EstadoConteudo
-          tipo="carregando"
-          mensagem="Carregando chamados..."
-        />
-      ) : dados.erro && !dados.chamados.length ? (
-        <EstadoConteudo
-          tipo="erro"
-          mensagem={dados.erro}
-          onTentar={() => definirTentativa((v) => v + 1)}
-        />
-      ) : (
+      {(
         <TabelaChamados
+          remoto={remoto} carregando={loading} tamanhoPagina={20}
           ocultarEmpresa
           tickets={chamados}
           query={busca}
