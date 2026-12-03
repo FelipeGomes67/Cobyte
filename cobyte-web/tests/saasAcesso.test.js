@@ -27,7 +27,7 @@ test('admin da empresa preserva rotas locais sem abrir painel global', () => {
   assert.equal(rotaPermitidaPerfil('DESCONHECIDO', '/dashboard'), false);
 });
 test('redirecionamento de login respeita o perfil e recusa destinos externos', () => {
-  assert.equal(rotaInicial('ADMIN'), '/admin/usuarios');
+  assert.equal(rotaInicial('ADMIN'), '/admin/dashboard');
   assert.equal(rotaInicial('SUPER_ADMIN'), '/super-admin/empresas');
   assert.equal(rotaInicial('SUPORTE'), '/dashboard');
   assert.equal(destinoAposLogin('SUPORTE', '/chamados/abc?origem=lista'), '/chamados/abc?origem=lista');
@@ -50,7 +50,7 @@ test('admin recusa detalhes sem UUID e rotas operacionais fora da consulta admin
     '/todos-chamados/id-publico', '/meus-chamados/id-publico', '/historico/id-publico',
     '/chamados-empresa/id-publico']) {
     assert.equal(rotaPermitidaPerfil('ADMIN', caminho), false, caminho);
-    assert.equal(destinoAposLogin('ADMIN', caminho), '/admin/usuarios');
+    assert.equal(destinoAposLogin('ADMIN', caminho), '/admin/dashboard');
   }
   assert.equal(rotaPermitidaPerfil('ADMIN', '/admin/chamados'), true);
 });

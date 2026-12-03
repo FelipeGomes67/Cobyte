@@ -305,6 +305,114 @@ class GestaoAtendimentoTest {
                 .andExpect(jsonPath("content[1].nome").value("Cliente 21"));
     }
 
+    @Test void dashboardGestaoAgregaSemDuplicarEIsolaEmpresa() throws Exception {
+        var e=empresa(); var admin=usuario(PerfilUsuario.ADMIN,e);
+        var a=usuario(PerfilUsuario.SUPORTE,e); a.setNome("Ana"); usuarios.saveAndFlush(a);
+        var b=usuario(PerfilUsuario.SUPORTE,e); b.setNome("Bruno"); usuarios.saveAndFlush(b);
+        var c=chamado(e,a,5,"Ótimo"); c.adicionarTecnico(b); chamados.saveAndFlush(c);
+        chamado(e,a,3,"Regular");
+        chamado(e,b,null,null);
+        var externa=empresa(); chamado(externa,usuario(PerfilUsuario.SUPORTE,externa),1,"Externo");
+        http.perform(get("/api/admin/dashboard").header("Authorization",bearer(admin)).param("dias","0").param("empresaId",externa.getId().toString()))
+            .andExpect(status().isOk()).andExpect(jsonPath("total").value(3))
+            .andExpect(jsonPath("concluidos").value(2)).andExpect(jsonPath("ativos").value(1))
+            .andExpect(jsonPath("media").value(4.0)).andExpect(jsonPath("avaliacoes").value(2))
+            .andExpect(jsonPath("melhoresNotas[0].nome").value("Bruno"))
+            .andExpect(jsonPath("melhoresNotas[0].avaliacoes").value(1))
+            .andExpect(jsonPath("maisResolvidos[0].nome").value("Ana"))
+            .andExpect(jsonPath("maisResolvidos[0].resolvidos").value(2))
+            .andExpect(jsonPath("maisSolicitam.length()").value(3));
+        for (var perfil:List.of(PerfilUsuario.CLIENTE,PerfilUsuario.SUPORTE,PerfilUsuario.SUPER_ADMIN)) {
+            var u=usuario(perfil,perfil==PerfilUsuario.SUPER_ADMIN?null:e);
+            http.perform(get("/api/admin/dashboard").header("Authorization",bearer(u))).andExpect(status().isForbidden());
+        }
+        http.perform(get("/api/admin/dashboard").header("Authorization",bearer(admin)).param("dias","-1")).andExpect(status().isBadRequest());
+    }
+
+    @Test void listagemPaginaAntesDeMapearPreservaEscopoESeparaHistorico() throws Exception {
+        var e=empresa(); var tecnico=usuario(PerfilUsuario.SUPORTE,e);
+        for(int i=0;i<23;i++) { var c=chamado(e,tecnico,null,null); c.setTitulo("Teste "+i); chamados.saveAndFlush(c); }
+        chamado(e,tecnico,5,"Encerrado");
+        var outra=empresa(); chamado(outra,usuario(PerfilUsuario.SUPORTE,outra),null,null);
+        em.clear();
+        http.perform(get("/api/chamados/listagem").header("Authorization",bearer(tecnico)).param("visao","ativos").param("size","20"))
+            .andExpect(status().isOk()).andExpect(jsonPath("pagina.totalElements").value(23))
+            .andExpect(jsonPath("pagina.content.length()").value(20)).andExpect(jsonPath("status.ABERTO").value(23))
+            .andExpect(jsonPath("pagina.content[0].descricao").doesNotExist())
+            .andExpect(jsonPath("pagina.content[0].tecnicos.length()").value(1));
+        http.perform(get("/api/chamados/listagem").header("Authorization",bearer(tecnico)).param("visao","ativos").param("page","1"))
+            .andExpect(status().isOk()).andExpect(jsonPath("pagina.content.length()").value(3));
+        http.perform(get("/api/chamados/listagem").header("Authorization",bearer(tecnico)).param("visao","historico"))
+            .andExpect(status().isOk()).andExpect(jsonPath("pagina.totalElements").value(1));
+        http.perform(get("/api/chamados/listagem").header("Authorization",bearer(tecnico)).param("visao","ativos").param("busca","Teste 22"))
+            .andExpect(status().isOk()).andExpect(jsonPath("pagina.totalElements").value(1));
+        http.perform(get("/api/chamados/listagem").header("Authorization",bearer(tecnico)).param("size","101"))
+            .andExpect(status().isBadRequest());
+    }
+
+    @Test void filtrosSlaEMensagemNaoVazamNotasInternasNemMensagensProprias() throws Exception {
+        var e=empresa(); var tecnico=usuario(PerfilUsuario.SUPORTE,e);
+        var c=chamado(e,tecnico,null,null); var cliente=c.getSolicitante();
+        c.setPrazoResolucao(LocalDateTime.now().plusMinutes(20)); chamados.saveAndFlush(c);
+        var mensagem=Mensagem.builder().chamado(c).usuario(tecnico).conteudo("Nota interna").visivelApenasSuporte(true).build();
+        em.persist(mensagem); em.flush();
+        http.perform(get("/api/chamados/listagem").header("Authorization",bearer(cliente)).param("mensagem","sim"))
+            .andExpect(status().isOk()).andExpect(jsonPath("pagina.totalElements").value(0));
+        mensagem.setVisivelApenasSuporte(false); em.flush();
+        http.perform(get("/api/chamados/listagem").header("Authorization",bearer(cliente)).param("mensagem","sim").param("sla","1"))
+            .andExpect(status().isOk()).andExpect(jsonPath("pagina.totalElements").value(1))
+            .andExpect(jsonPath("pagina.content[0].temNovaMensagem").value(true));
+        http.perform(get("/api/chamados/listagem").header("Authorization",bearer(tecnico)).param("mensagem","sim"))
+            .andExpect(status().isOk()).andExpect(jsonPath("pagina.totalElements").value(0));
+        c.setStatus(StatusChamado.FECHADO); em.flush();
+        http.perform(get("/api/chamados/listagem").header("Authorization",bearer(cliente)).param("visao","historico").param("mensagem","sim"))
+            .andExpect(status().isOk()).andExpect(jsonPath("pagina.totalElements").value(0));
+    }
+
+    @Test void visaoMeusERevisaoCompartilhadaNaoIncluemOutraEmpresa() throws Exception {
+        var e=empresa(); var tecnico=usuario(PerfilUsuario.SUPORTE,e);
+        var c=chamado(e,tecnico,null,null); var cliente=c.getSolicitante();
+        var outro=usuario(PerfilUsuario.CLIENTE,e);
+        http.perform(get("/api/chamados/listagem").header("Authorization",bearer(outro)).param("visao","meus"))
+            .andExpect(status().isOk()).andExpect(jsonPath("pagina.totalElements").value(0));
+        http.perform(get("/api/chamados/listagem").header("Authorization",bearer(outro)).param("visao","ativos"))
+            .andExpect(status().isOk()).andExpect(jsonPath("pagina.totalElements").value(1));
+        String antes=http.perform(get("/api/chamados/revisao").header("Authorization",bearer(cliente))).andReturn().getResponse().getContentAsString();
+        var externa=empresa();
+        gravador.registrar(externa.getId(),usuario(PerfilUsuario.ADMIN,externa),"TESTE","CHAMADO","Externo",null,Map.of("teste",true)); em.flush();
+        assertEquals(antes,http.perform(get("/api/chamados/revisao").header("Authorization",bearer(cliente))).andReturn().getResponse().getContentAsString());
+        gravador.registrar(e.getId(),tecnico,"TESTE","CHAMADO",c.getProtocolo(),null,Map.of("teste",true)); em.flush();
+        assertNotEquals(antes,http.perform(get("/api/chamados/revisao").header("Authorization",bearer(cliente))).andReturn().getResponse().getContentAsString());
+    }
+
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
+    org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate consultasJdbc;
+
+    @Test void quantidadeDeConsultasNaoCresceComOTamanhoDaPagina() throws Exception {
+        var e=empresa(); var tecnico=usuario(PerfilUsuario.SUPORTE,e);
+        for(int i=0;i<25;i++) chamado(e,tecnico,null,null);
+        var token=bearer(tecnico);
+        em.clear();
+        org.mockito.Mockito.clearInvocations(consultasJdbc);
+        com.cobyte.api.support.CapturaSql.limpar();
+        http.perform(get("/api/chamados/listagem").header("Authorization",token).param("size","1"))
+            .andExpect(status().isOk()).andExpect(jsonPath("pagina.content.length()").value(1));
+        long pequenas=org.mockito.Mockito.mockingDetails(consultasJdbc).getInvocations().stream()
+            .filter(i->Set.of("query","queryForObject").contains(i.getMethod().getName())).count();
+        long jpaPequenas=com.cobyte.api.support.CapturaSql.consultas().size();
+        em.clear();
+        org.mockito.Mockito.clearInvocations(consultasJdbc);
+        com.cobyte.api.support.CapturaSql.limpar();
+        http.perform(get("/api/chamados/listagem").header("Authorization",token).param("size","25"))
+            .andExpect(status().isOk()).andExpect(jsonPath("pagina.content.length()").value(25));
+        long grandes=org.mockito.Mockito.mockingDetails(consultasJdbc).getInvocations().stream()
+            .filter(i->Set.of("query","queryForObject").contains(i.getMethod().getName())).count();
+        assertTrue(pequenas>0);
+        assertEquals(pequenas,grandes,"Leituras JDBC não podem crescer por chamado");
+        assertEquals(jpaPequenas,com.cobyte.api.support.CapturaSql.consultas().size(),"Nenhuma coleção lazy por linha");
+        com.cobyte.api.support.CapturaSql.limpar();
+    }
+
     private Chamado chamado(Empresa empresa, Usuario tecnico, Integer nota, String comentario) {
         var cliente = usuario(PerfilUsuario.CLIENTE, empresa);
         var agora = LocalDateTime.now();
