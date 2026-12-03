@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Clock3, ShieldCheck, Sparkles, Ticket, Users } from 'lucide-react';
 import { useAutenticacao } from '../hooks/useAuth';
 import { useConsultaGestao } from '../hooks/useConsultaGestao';
 import { listarAuditoriaEmpresa } from '../services/gestaoAtendimentoService';
@@ -7,6 +8,8 @@ import ListaGestao from '../components/common/ListaGestao';
 import '../css/GestaoAtendimento.css';
 
 const tipos = { CHAMADO: 'Chamados', USUARIO: 'Usuários', SLA: 'Políticas de SLA', DIRETRIZES_IA: 'Diretrizes da IA', ASSISTENTE_IA: 'Assistente da empresa' };
+const icones = { CHAMADO: Ticket, USUARIO: Users, SLA: Clock3, DIRETRIZES_IA: Sparkles, ASSISTENTE_IA: Sparkles };
+const perfis = { ADMIN: 'Administrador', SUPORTE: 'Suporte', CLIENTE: 'Cliente', SUPER_ADMIN: 'Superadministrador', SISTEMA: 'Automático' };
 const acoes = {
   RESOLUCAO_REGISTRADA: 'Evidência de resolução registrada',
   USUARIO_CRIADO: 'Usuário criado', CADASTRO_SOLICITADO: 'Cadastro solicitado', USUARIO_APROVADO: 'Usuário aprovado',
@@ -20,27 +23,42 @@ const acoes = {
 export default function AuditoriaEmpresa() {
   const { usuario } = useAutenticacao();
   const [filtros, setFiltros] = useState({ page: 0, entidade: '', autorId: '', inicio: '', fim: '' });
+  const [nomeAutor, setNomeAutor] = useState('');
   const estado = useConsultaGestao(listarAuditoriaEmpresa, Object.fromEntries(Object.entries(filtros).filter(([, v]) => v !== '')));
   const alterar = (campo, valor) => setFiltros(f => ({ ...f, [campo]: valor, page: 0 }));
+  function limparFiltros() {
+    setFiltros({ page: 0, entidade: '', autorId: '', inicio: '', fim: '' });
+    setNomeAutor('');
+  }
   return <div className="gestao-page">
     <header className="page-heading"><div><div className="eyebrow">{usuario.empresaNome || 'Sua empresa'}</div>
-      <h1>Auditoria da empresa</h1><p>Quem alterou, o que mudou e quando aconteceu dentro da sua organização.</p></div></header>
-    <p className="gestao-explicacao">Os registros são gerados a partir da ativação desta funcionalidade. Alterações automáticas são identificadas como Sistema Cobyte. A exclusão de um chamado preserva sua auditoria.</p>
+      <h1>Auditoria da empresa</h1><p>Acompanhe quem fez cada alteração e consulte os detalhes.</p></div></header>
+    <aside className="gestao-aviso"><ShieldCheck size={20} aria-hidden="true" /><p>As atividades são registradas desde a ativação da auditoria. O histórico é preservado mesmo quando um chamado é excluído.</p></aside>
     <form className="gestao-filtros panel" onSubmit={e => e.preventDefault()} aria-label="Filtros de auditoria">
       <label>Tipo<select value={filtros.entidade} onChange={e => alterar('entidade', e.target.value)}><option value="">Todos os tipos</option>{Object.entries(tipos).map(([v, nome]) => <option key={v} value={v}>{nome}</option>)}</select></label>
       <label>De<input type="date" value={filtros.inicio} max={filtros.fim || undefined} onChange={e => alterar('inicio', e.target.value)} /></label>
       <label>Até<input type="date" value={filtros.fim} min={filtros.inicio || undefined} onChange={e => alterar('fim', e.target.value)} /></label>
-      <button type="button" className="secondary-button" onClick={() => setFiltros({ page: 0, entidade: '', autorId: '', inicio: '', fim: '' })}>Limpar filtros</button>
-      {filtros.autorId && <p className="gestao-filtro-ativo">Filtrando pelo autor #{filtros.autorId}. <button type="button" onClick={() => alterar('autorId', '')}>Mostrar todos os autores</button></p>}
+      <button type="button" className="secondary-button" onClick={limparFiltros}>Limpar filtros</button>
+      {filtros.autorId && <div className="gestao-filtro-ativo"><span>Autor: <strong>{nomeAutor}</strong></span>
+        <button type="button" onClick={() => { alterar('autorId', ''); setNomeAutor(''); }}>Mostrar todos os autores</button></div>}
     </form>
+    <div className="gestao-cabecalho-secao"><div><h2>Histórico de atividades</h2><p>Consulte o responsável, o horário e os valores de cada alteração.</p></div></div>
     <ListaGestao estado={estado} page={filtros.page} onPage={p => setFiltros(f => ({ ...f, page: p }))} nome="Registros de auditoria">
-      <div className="gestao-registros">{estado.dados?.content.map(r => <article className="gestao-auditoria" key={r.id}>
-        <div className="gestao-tecnico-topo"><div><span className="gestao-protocolo">{tipos[r.entidade] || r.entidade} · {r.referencia}</span><h2>{acoes[r.acao] || r.acao}</h2></div><time dateTime={r.ocorridoEm}>{dataGestao(r.ocorridoEm)}</time></div>
-        <p>Por <strong>{r.autorNome}</strong> · {r.autorPerfil}{r.autorId && <button className="gestao-filtrar-autor" type="button" onClick={() => alterar('autorId', r.autorId)}>Ver ações deste autor</button>}</p>
-        <details><summary>Ver valores anteriores e novos</summary><div className="gestao-comparacao">
-          <div><h3>Antes</h3><pre>{formatarDadosAuditoria(r.antes)}</pre></div><div><h3>Depois</h3><pre>{formatarDadosAuditoria(r.depois)}</pre></div>
-        </div></details>
-      </article>)}</div>
+      <div className="gestao-registros">{estado.dados?.content.map(r => {
+        const Icone = icones[r.entidade] || Clock3;
+        return <article className="gestao-auditoria" key={r.id}>
+          <div className="gestao-auditoria-cabecalho">
+            <span className="gestao-icone-evento" aria-hidden="true"><Icone size={19} /></span>
+            <div className="gestao-evento"><span className="gestao-protocolo">{tipos[r.entidade] || r.entidade} · {r.referencia}</span><h3>{acoes[r.acao] || r.acao}</h3></div>
+            <time dateTime={r.ocorridoEm}>{dataGestao(r.ocorridoEm)}</time>
+          </div>
+          <div className="gestao-autor"><span>Por <strong>{r.autorNome}</strong><span className="gestao-perfil">{perfis[r.autorPerfil] || r.autorPerfil}</span></span>
+            {r.autorId && <button className="gestao-filtrar-autor" type="button" aria-label={'Ver ações de ' + r.autorNome} onClick={() => { alterar('autorId', r.autorId); setNomeAutor(r.autorNome); }}>Ver ações deste autor</button>}</div>
+          <details><summary>Ver valores anteriores e novos</summary><div className="gestao-comparacao">
+            <div><h4>Antes da alteração</h4><pre>{formatarDadosAuditoria(r.antes)}</pre></div><div><h4>Depois da alteração</h4><pre>{formatarDadosAuditoria(r.depois)}</pre></div>
+          </div></details>
+        </article>;
+      })}</div>
     </ListaGestao>
   </div>;
 }
