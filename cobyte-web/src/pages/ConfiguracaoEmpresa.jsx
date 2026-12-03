@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Building2, ClipboardList, Clock3, LoaderCircle, Save, Sparkles } from 'lucide-react';
+import { ClipboardList, Clock3, LoaderCircle, Save, Sparkles } from 'lucide-react';
 import { useAutenticacao } from '../hooks/useAuth';
 import EstadoConteudo from '../components/common/EstadoConteudo';
 import { LIMITES_CAMPOS_DIRETRIZES_IA } from '../utils/diretrizesIaTemplate';
@@ -149,7 +149,6 @@ export default function ConfiguracaoEmpresa() {
     {estado.carregando ? <EstadoConteudo tipo="carregando" variante="formulario" mensagem="Carregando configurações..." />
       : estado.erro ? <EstadoConteudo tipo="erro" mensagem={estado.erro} onTentar={() => { setEstado(prev => ({ ...prev, carregando: true })); setTentativa(v => v + 1); }} />
       : <>
-        <div className="panel empresa-identidade"><Building2 size={24} aria-hidden="true" /><strong>{usuario.empresaNome || usuario.empresa || 'Sua empresa'}</strong></div>
         {aviso && <div className="admin-aviso" role="status">{aviso}</div>}
         {erro && <div className="admin-aviso admin-erro" role="alert">{erro}</div>}
         <section className="panel empresa-config-card"><header><Sparkles size={22} aria-hidden="true" /><div><h2>Diretrizes da triagem por IA</h2><p>Descreva o segmento, os processos essenciais e o impacto de suas falhas. A IA considera esse contexto junto ao relato, sem presumir incidentes.</p></div></header>

@@ -91,6 +91,7 @@ export default function SettingsPage() {
     <>
       <div className="page-heading settings-heading">
         <div>
+          {usuario?.perfil === "ADMIN" && <div className="eyebrow">{usuario.empresaNome || "Sua empresa"}</div>}
           <h1>Configurações</h1>
           <p>Gerencie preferências para a central de suporte</p>
         </div>

@@ -213,7 +213,7 @@ export default function ProfilePage() {
     <>
       <div className="page-heading">
         <div>
-          <div className="eyebrow">Central de Suporte</div>
+          <div className="eyebrow">{user?.perfil === "ADMIN" ? user.empresaNome || "Sua empresa" : "Central de Suporte"}</div>
           <h1>Perfil</h1>
         </div>
       </div>

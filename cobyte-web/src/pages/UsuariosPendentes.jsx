@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useAutenticacao } from '../hooks/useAuth';
 import { UserCheck, Users } from 'lucide-react';
 import EstadoConteudo from '../components/common/EstadoConteudo';
 import { listarUsuariosPendentes, aprovarUsuario } from '../services/usuarioService';
@@ -6,6 +7,7 @@ import '../css/Administracao.css';
 import '../css/UsuariosPendentes.css';
 
 export default function UsuariosPendentes() {
+  const { usuario } = useAutenticacao();
   const [tentativa, setTentativa] = useState(0);
   const [estado, setEstado] = useState({ carregando: true, usuarios: [], erro: '' });
   const [salvando, setSalvando] = useState(null);
@@ -32,7 +34,7 @@ export default function UsuariosPendentes() {
     finally { emCurso.current = false; setSalvando(null); }
   }
   return <div className="pending-users-page admin-page">
-    <div className="page-heading"><div><h1>Usuários pendentes</h1><p>Revise os cadastros da sua empresa e libere o acesso da equipe.</p></div></div>
+    <div className="page-heading"><div><div className="eyebrow">{usuario.empresaNome || 'Sua empresa'}</div><h1>Usuários pendentes</h1><p>Revise os cadastros da sua empresa e libere o acesso da equipe.</p></div></div>
     {mensagem && <div className="admin-aviso" role="status">{mensagem}</div>}
     {erro && <div className="admin-aviso admin-erro" role="alert">{erro}</div>}
     <section className="panel pending-users-panel" aria-labelledby="pending-users-title" aria-busy={estado.carregando}>

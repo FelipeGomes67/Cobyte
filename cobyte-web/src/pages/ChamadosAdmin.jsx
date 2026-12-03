@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { useAutenticacao } from '../hooks/useAuth';
 import { Trash2 } from 'lucide-react';
 import api from '../services/api';
 import { useTickets } from '../hooks/useTickets';
@@ -10,6 +11,7 @@ import TabelaChamados from '../components/ticket/TabelaChamados';
 import '../css/ChamadosAdmin.css';
 
 export default function ChamadosAdmin() {
+  const { usuario } = useAutenticacao();
   const [busca, setBusca] = useEstadoUrl('busca', '');
   const [tentativa, setTentativa] = useState(0);
   const { tickets, loading, error } = useTickets('pessoal', tentativa);
@@ -53,7 +55,7 @@ export default function ChamadosAdmin() {
   const protocolos = confirmacao?.slice(0, 5).map(c => c.protocolo || c.id).join(', ');
   return <div className="chamados-admin">
     <div className="page-heading">
-      <div><div className="eyebrow">Central de Suporte</div><h1>Gerenciar chamados</h1>
+      <div><div className="eyebrow">{usuario.empresaNome || 'Sua empresa'}</div><h1>Gerenciar chamados</h1>
         <p>Consulte os chamados da sua empresa e gerencie a exclusão definitiva dos registros.</p></div>
     </div>
     {resultado && <div className={'chamados-admin-aviso' + (resultado.falhas.length ? ' chamados-admin-aviso-erro' : '')}
