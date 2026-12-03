@@ -264,6 +264,47 @@ class GestaoAtendimentoTest {
         });
     }
 
+
+    @Test void usuariosOrdenamPerfilENomeAntesDaPaginacaoMantendoFiltrosEEmpresa() throws Exception {
+        var e = empresa();
+        for (int i = 0; i < 22; i++) {
+            var cliente = usuario(PerfilUsuario.CLIENTE, e);
+            cliente.setNome("Cliente %02d".formatted(i));
+        }
+        var zulu = usuario(PerfilUsuario.SUPORTE, e);
+        zulu.setNome("Zulu");
+        var admin = usuario(PerfilUsuario.ADMIN, e);
+        admin.setNome("Z Admin");
+        var ana = usuario(PerfilUsuario.SUPORTE, e);
+        ana.setNome("ana");
+        var externo = usuario(PerfilUsuario.ADMIN, empresa());
+        externo.setNome("A Admin externo");
+        usuarios.flush();
+        em.clear();
+
+        http.perform(get("/api/admin/usuarios").header("Authorization", bearer(admin))
+                .param("empresaId", externo.getEmpresa().getId().toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("totalElements").value(25))
+                .andExpect(jsonPath("totalPages").value(2))
+                .andExpect(jsonPath("content[0].perfil").value("ADMIN"))
+                .andExpect(jsonPath("content[1].nome").value("ana"))
+                .andExpect(jsonPath("content[2].nome").value("Zulu"))
+                .andExpect(jsonPath("content[3].nome").value("Cliente 00"))
+                .andExpect(jsonPath("content[19].nome").value("Cliente 16"));
+        http.perform(get("/api/admin/usuarios").param("page", "1").header("Authorization", bearer(admin)))
+                .andExpect(status().isOk()).andExpect(jsonPath("content.length()").value(5))
+                .andExpect(jsonPath("content[0].nome").value("Cliente 17"))
+                .andExpect(jsonPath("content[4].nome").value("Cliente 21"));
+        http.perform(get("/api/admin/usuarios").param("perfil", "SUPORTE").header("Authorization", bearer(admin)))
+                .andExpect(status().isOk()).andExpect(jsonPath("totalElements").value(2))
+                .andExpect(jsonPath("content[0].nome").value("ana"))
+                .andExpect(jsonPath("content[1].nome").value("Zulu"));
+        http.perform(get("/api/admin/usuarios").param("busca", "CLIENTE 2").header("Authorization", bearer(admin)))
+                .andExpect(status().isOk()).andExpect(jsonPath("totalElements").value(2))
+                .andExpect(jsonPath("content[0].nome").value("Cliente 20"))
+                .andExpect(jsonPath("content[1].nome").value("Cliente 21"));
+    }
+
     private Chamado chamado(Empresa empresa, Usuario tecnico, Integer nota, String comentario) {
         var cliente = usuario(PerfilUsuario.CLIENTE, empresa);
         var agora = LocalDateTime.now();
