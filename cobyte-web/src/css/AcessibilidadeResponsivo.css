@@ -73,7 +73,7 @@ button:disabled{cursor:not-allowed}
  :focus-visible{outline:3px solid Highlight}
 }
 
-.confirm-dialog p{font-size:14px;color:#526176}
+.confirm-dialog p{color:#526176}
 .profile-panel .profile-info input:focus-visible{outline:3px solid #1d4ed8;outline-offset:3px}
 .profile-panel .profile-field>span{font-weight:500}
 .notificacoes-reais small,.dash-card .dash-percentage,.dash-card .dash-bar-name{color:#526176}
