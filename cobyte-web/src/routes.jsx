@@ -24,6 +24,7 @@ const EmpresasContratantes = lazy(() => import('./pages/EmpresasContratantes'));
 const ProfilePage = lazy(() => import('./pages/Perfil'));
 const ReportsPage = lazy(() => import('./pages/Relatorios'));
 const SettingsPage = lazy(() => import('./pages/Configuracoes'));
+const DashboardAdmin = lazy(() => import('./pages/DashboardAdmin'));
 const DashboardPage = lazy(() => import('./pages/Dashboard'));
 const DetalhesChamado = lazy(() => import('./pages/DetalhesChamado'));
 
@@ -130,6 +131,7 @@ export default function RotasAplicacao() {
         <Route element={<ProtectedRoute />}>
           <Route path="/admin/chamados" element={<ExigirAdmin><ChamadosAdmin /></ExigirAdmin>} />
           <Route path="/admin/chamados/:id" element={<ExigirAdmin><DetalhesChamado /></ExigirAdmin>} />
+          <Route path="/admin/dashboard" element={<ExigirAdmin><DashboardAdmin /></ExigirAdmin>} />
           <Route path="/admin/usuarios" element={<ExigirAdmin><Administracao /></ExigirAdmin>} />
           <Route path="/admin/qualidade" element={<ExigirAdmin><QualidadeAtendimento /></ExigirAdmin>} />
           <Route path="/admin/auditoria" element={<ExigirAdmin><AuditoriaEmpresa /></ExigirAdmin>} />

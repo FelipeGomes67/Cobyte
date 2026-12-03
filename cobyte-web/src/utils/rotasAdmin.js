@@ -1,12 +1,12 @@
 const rotasAdmin = new Set([
-  '/admin/usuarios', '/admin/empresas', '/admin/empresa', '/admin/chamados',
+  '/admin/dashboard', '/admin/usuarios', '/admin/empresas', '/admin/empresa', '/admin/chamados',
   '/admin/qualidade', '/admin/auditoria',
   '/usuarios-pendentes', '/perfil', '/configuracoes',
 ]);
 const rotasSuperAdmin = new Set(['/super-admin/empresas', '/perfil', '/configuracoes']);
 
 export function rotaInicial(perfil) {
-  return perfil === 'SUPER_ADMIN' ? '/super-admin/empresas' : perfil === 'ADMIN' ? '/admin/usuarios' : '/dashboard';
+  return perfil === 'SUPER_ADMIN' ? '/super-admin/empresas' : perfil === 'ADMIN' ? '/admin/dashboard' : '/dashboard';
 }
 
 export function rotaPermitidaAdmin(caminho) {

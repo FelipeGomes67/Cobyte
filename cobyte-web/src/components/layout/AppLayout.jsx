@@ -14,6 +14,7 @@ import { empresaPendente } from '../../utils/acessoUsuario';
 import { useAutenticacao } from '../../hooks/useAuth';
 
 const pageNames = {
+  '/admin/dashboard': 'Dashboard de gestão',
   '/admin/usuarios': 'Gerenciar usuários',
   '/admin/qualidade': 'Qualidade do atendimento',
   '/admin/auditoria': 'Auditoria da empresa',

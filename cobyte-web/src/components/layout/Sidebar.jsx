@@ -34,6 +34,7 @@ export default function Sidebar({ sidebarRef, mobile, inert, open, onNavigate, u
     ? [{ label: 'Empresas contratantes', to: '/super-admin/empresas', Icon: ClipboardCheck, active: currentPath === '/super-admin/empresas' }]
     : user?.perfil === 'ADMIN'
     ? [
+      { label: 'Dashboard de gestão', to: '/admin/dashboard', Icon: LayoutGrid, active: currentPath === '/admin/dashboard' },
       { label: 'Gerenciar usuários', to: '/admin/usuarios', Icon: Users, active: currentPath === '/admin/usuarios' },
       { label: 'Gerenciar chamados', to: '/admin/chamados', Icon: Ticket, active: currentPath === '/admin/chamados' || currentPath.startsWith('/admin/chamados/') },
       { label: 'Qualidade do atendimento', to: '/admin/qualidade', Icon: Star, active: currentPath === '/admin/qualidade' },
