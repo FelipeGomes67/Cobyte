@@ -83,3 +83,5 @@
   .empresa-assistente-grid { grid-template-columns: minmax(0, 1fr); gap: 18px; }
   .empresa-assistente .empresa-form-footer button { white-space: normal; text-align: center; }
 }
+
+.empresa-sla-row .empresa-sla-erro { grid-column: 1 / -1; margin: 0; padding: 12px 14px; border: 1px solid #fecaca; border-radius: 8px; background: #fff1f2; color: #b91c1c; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }

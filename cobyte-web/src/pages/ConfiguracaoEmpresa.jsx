@@ -22,6 +22,7 @@ export default function ConfiguracaoEmpresa() {
   const [assistenteSalvo, setAssistenteSalvo] = useState(ASSISTENTE_VAZIO);
   const assistenteAlterado = JSON.stringify(camposAssistente) !== JSON.stringify(assistenteSalvo);
   const [edicoes, setEdicoes] = useState({});
+  const [errosSla, setErrosSla] = useState({});
   const [ocupado, setOcupado] = useState('');
   const [aviso, setAviso] = useState('');
   const [erro, setErro] = useState('');
@@ -120,6 +121,7 @@ export default function ConfiguracaoEmpresa() {
     finally { emCurso.current = false; setOcupado(''); }
   }
   function editar(politica, campo, valor) {
+    setErrosSla(prev => ({ ...prev, [politica.prioridade]: '' }));
     setEdicoes(prev => ({ ...prev, [politica.prioridade]: { ...(prev[politica.prioridade] || politica), [campo]: valor } }));
   }
   async function salvarSla(evento, politica, restaurar = false) {
@@ -128,9 +130,10 @@ export default function ConfiguracaoEmpresa() {
     const dados = edicoes[politica.prioridade] || politica;
     const primeira = Number(dados.minutosPrimeiraResposta), resolucao = Number(dados.minutosResolucao);
     setErro(''); setAviso('');
+    setErrosSla(prev => ({ ...prev, [politica.prioridade]: '' }));
     if (!restaurar && (!Number.isInteger(primeira) || !Number.isInteger(resolucao) || primeira < 1
       || resolucao > 525600 || primeira > resolucao)) {
-      setErro('Informe prazos inteiros de 1 a 525600 minutos. A primeira resposta não pode superar a resolução.');
+      setErrosSla(prev => ({ ...prev, [politica.prioridade]: 'Informe prazos inteiros de 1 a 525600 minutos. A primeira resposta não pode superar a resolução.' }));
       return;
     }
     emCurso.current = true; setOcupado(politica.prioridade);
@@ -140,7 +143,7 @@ export default function ConfiguracaoEmpresa() {
       setEstado(prev => ({ ...prev, politicas: prev.politicas.map(p => p.prioridade === atual.prioridade ? atual : p) }));
       setEdicoes(prev => { const copia = { ...prev }; delete copia[politica.prioridade]; return copia; });
       setAviso('SLA de prioridade ' + nomes[politica.prioridade].toLowerCase() + (restaurar ? ' restaurado para o padrão.' : ' salvo.'));
-    } catch (falha) { setErro(falha.message); }
+    } catch (falha) { setErrosSla(prev => ({ ...prev, [politica.prioridade]: falha.message || 'Não foi possível atualizar este SLA. Tente novamente.' })); }
     finally { emCurso.current = false; setOcupado(''); }
   }
   return <div className="admin-page empresa-config-page">
@@ -244,12 +247,14 @@ export default function ConfiguracaoEmpresa() {
           {estado.politicas.map(p => {
             if (p.prioridade === 'MELHORIA') return <p className="empresa-sem-sla" key={p.prioridade}><strong>Melhoria</strong> · Sem SLA. Chamados sem prioridade definida também aguardam prazo.</p>;
             const valores = edicoes[p.prioridade] || p;
-            return <form key={p.prioridade} className="empresa-sla-row" onSubmit={e => salvarSla(e, p)}>
+            const idErro = 'erro-sla-' + p.prioridade;
+            return <form key={p.prioridade} className="empresa-sla-row" aria-label={'SLA de prioridade ' + nomes[p.prioridade]} noValidate onSubmit={e => salvarSla(e, p)}>
               <div><strong>{nomes[p.prioridade]}</strong><small>{p.personalizada ? 'Personalizado' : 'Padrão do sistema'}</small></div>
-              <label>Primeira resposta (min)<input type="number" required min={1} max={525600} step={1} aria-label={'Primeira resposta para ' + nomes[p.prioridade]} value={valores.minutosPrimeiraResposta ?? ''} disabled={!!ocupado} onChange={e => editar(p, 'minutosPrimeiraResposta', e.target.value)} /></label>
-              <label>Resolução (min)<input type="number" required min={1} max={525600} step={1} aria-label={'Resolução para ' + nomes[p.prioridade]} value={valores.minutosResolucao ?? ''} disabled={!!ocupado} onChange={e => editar(p, 'minutosResolucao', e.target.value)} /></label>
+              <label>Primeira resposta (min)<input type="number" required min={1} max={525600} step={1} aria-label={'Primeira resposta para ' + nomes[p.prioridade]} aria-describedby={errosSla[p.prioridade] ? idErro : undefined} value={valores.minutosPrimeiraResposta ?? ''} disabled={!!ocupado} onChange={e => editar(p, 'minutosPrimeiraResposta', e.target.value)} /></label>
+              <label>Resolução (min)<input type="number" required min={1} max={525600} step={1} aria-label={'Resolução para ' + nomes[p.prioridade]} aria-describedby={errosSla[p.prioridade] ? idErro : undefined} value={valores.minutosResolucao ?? ''} disabled={!!ocupado} onChange={e => editar(p, 'minutosResolucao', e.target.value)} /></label>
               <div className="admin-acoes"><button className="primary-button" disabled={!!ocupado || !edicoes[p.prioridade]}>{ocupado === p.prioridade ? 'Salvando...' : 'Salvar SLA'}</button>
                 {p.personalizada && <button type="button" className="secondary-button" disabled={!!ocupado} onClick={e => salvarSla(e, p, true)}>Usar padrão</button>}</div>
+              {errosSla[p.prioridade] && <p className="empresa-sla-erro" id={idErro} role="alert">{errosSla[p.prioridade]}</p>}
             </form>;
           })}
         </section>
