@@ -10,6 +10,7 @@ export async function registrarChamadoEConfirmar({ criar, dados, notificar, nave
     tipo: cancelado ? 'aviso' : 'sucesso',
     titulo: cancelado ? 'Chamado registrado' : 'Chamado criado com sucesso!',
     mensagem: cancelado ? 'O chamado foi cancelado pela triagem. Confira o motivo nos detalhes.'
+      : ['PENDENTE','PROCESSANDO'].includes(criado.triagemStatus) ? 'O chamado está salvo. A triagem por IA continuará em segundo plano.'
       : protocolo ? `O chamado ${protocolo} foi registrado. Você já pode acompanhar o atendimento.` : 'Você já pode acompanhar o atendimento nos detalhes.',
   });
   navegar('/chamados/' + encodeURIComponent(criado.id), { replace: true });

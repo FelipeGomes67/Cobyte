@@ -23,6 +23,7 @@ import {
 import { useAutenticacao } from '../hooks/useAuth';
 import {
   obterChamadoPorId,
+  obterResumoChamado,
   baixarArquivoAnexo,
   enviarMensagem,
   marcarMensagensLidas,
@@ -136,6 +137,16 @@ function PainelIa({ chamado }) {
 
   const temDadosIa = Boolean(tituloSugerido || justificativa || resumo.sintomaObservado || resumo.impactoOperacional);
 
+  if (['PENDENTE', 'PROCESSANDO'].includes(chamado?.triagemStatus)) {
+    return <div className="history-ia-card" role="status" aria-live="polite">
+      <div className="history-ia-header"><Sparkles size={18} /><strong>Triagem em processamento</strong></div>
+      <p className="ia-justificativa">Seu chamado já foi registrado. A IA está analisando o relato e os dados serão atualizados aqui automaticamente. Você pode sair desta tela sem interromper a análise.</p>
+    </div>;
+  }
+  if (chamado?.triagemStatus === 'FALHOU') {
+    return <div className="history-ia-card fallback" role="status"><strong>Triagem automática não concluída</strong>
+      <p>O chamado está salvo e aguarda a classificação pelo suporte. A equipe poderá confirmar a categoria, a prioridade e o SLA durante a análise.</p></div>;
+  }
   if (!temDadosIa) {
     return (
       <div className="history-ia-card fallback">
@@ -517,12 +528,25 @@ function DetalhesEmAtendimento({
   const prioridadeRecebida = String(chamado?.prioridade || chamado?.priority || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
   const prioridadeNormalizada = ['MELHORIA', 'BAIXA', 'MEDIA', 'ALTA', 'CRITICA'].includes(prioridadeRecebida) ? prioridadeRecebida : '';
   const [prioridadeSelecionada, setPrioridadeSelecionada] = useState(prioridadeNormalizada);
+  const prioridadeAnterior = useRef(prioridadeNormalizada);
+  useEffect(() => {
+    const anterior = prioridadeAnterior.current;
+    setPrioridadeSelecionada(atual => atual === anterior ? prioridadeNormalizada : atual);
+    prioridadeAnterior.current = prioridadeNormalizada;
+  }, [prioridadeNormalizada]);
   const [salvandoPrioridade, setSalvandoPrioridade] = useState(false);
   const categorias = { INDISPONIBILIDADE: 'Indisponibilidade', ERRO_FUNCIONAL: 'Erro funcional', LENTIDAO: 'Lentidão', ACESSO: 'Acesso', DUVIDA: 'Dúvida', MELHORIA: 'Melhoria', OUTRA: 'Outra' };
   const normalizarCategoria = valor => String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replaceAll(' ', '_');
   const categoriaAtual = chamado?.categoriaPersonalizada ? 'OUTRA' : normalizarCategoria(chamado?.categoria);
   const [categoriaSelecionada, setCategoriaSelecionada] = useState(categorias[categoriaAtual] ? categoriaAtual : '');
   const [categoriaPersonalizada, setCategoriaPersonalizada] = useState(chamado?.categoriaPersonalizada || '');
+  const categoriaAnterior = useRef(categoriaAtual);
+  useEffect(() => {
+    const normal = ['INDISPONIBILIDADE','ERRO_FUNCIONAL','LENTIDAO','ACESSO','DUVIDA','MELHORIA','OUTRA'].includes(categoriaAtual) ? categoriaAtual : '';
+    const anterior = categoriaAnterior.current;
+    setCategoriaSelecionada(atual => atual === anterior || !atual ? normal : atual);
+    categoriaAnterior.current = normal;
+  }, [categoriaAtual]);
   const categoriaSemAlteracao = categoriaSelecionada === categoriaAtual && (categoriaSelecionada !== 'OUTRA' || categoriaPersonalizada.trim() === (chamado?.categoriaPersonalizada || ''));
   const categoriaInvalida = !categoriaSelecionada || (categoriaSelecionada === 'OUTRA' && categoriaPersonalizada.trim().length < 3);
   const classificacaoCompleta = Boolean(prioridadeNormalizada &&
@@ -1016,6 +1040,36 @@ export default function DetalhesChamado() {
     };
   }, [codigo, tentativa, chave]);
 
+  useEffect(() => {
+    if (!['PENDENTE', 'PROCESSANDO'].includes(chamado?.triagemStatus)) return;
+    let ativo = true, timer, consultando = false;
+    async function consultar() {
+      if (!ativo || consultando) return;
+      consultando = true;
+      if (!document.hidden) {
+        const controle = atualizacoes.current;
+        if (controle?.ativo && controle.chave === chave) {
+          const leitura = controle.iniciarLeitura();
+          try {
+            const dados = await obterResumoChamado(codigo, { signal: leitura.signal });
+            if (ativo && leitura.vigente()) { setError(null); setChamado(anterior => ({ ...anterior, ...dados,
+              anexos: anterior?.anexos || [], historico: anterior?.historico || [], historicoMensagens: anterior?.historicoMensagens || [] })); }
+          } catch (erro) {
+            if (ativo && leitura.vigente()) setError(erro.message || 'Não foi possível atualizar a triagem. Tentaremos novamente.');
+          }
+        }
+      }
+      consultando = false;
+      if (ativo) timer = setTimeout(consultar, 3000);
+    }
+    function voltarAba() { if (!document.hidden) { clearTimeout(timer); void consultar(); } }
+    timer = setTimeout(consultar, 1500);
+    document.addEventListener('visibilitychange', voltarAba);
+    window.addEventListener('online', voltarAba);
+    return () => { ativo = false; clearTimeout(timer);
+      document.removeEventListener('visibilitychange', voltarAba); window.removeEventListener('online', voltarAba); };
+  }, [codigo, chave, chamado?.triagemStatus]);
+
   const origem = caminho.split('/')[1];
   const destino = usuario?.perfil === 'ADMIN' ? '/admin/chamados'
     : ['dashboard', 'chamados', 'chamados-empresa', 'meus-chamados', 'historico'].includes(origem) ? '/' + origem : '/chamados';
@@ -1105,7 +1159,7 @@ export default function DetalhesChamado() {
         <EstadoConteudo tipo="carregando" variante="detalhes" mensagem="Carregando chamado..." />
       ) : chamadoVisivel ? (
         <DetalhesEmAtendimento
-          key={`${chamadoVisivel.id}-${chamadoVisivel.status}-${chamadoVisivel.prioridade}-${chamadoVisivel.categoria}`}
+          key={`${chamadoVisivel.id}-${chamadoVisivel.status}`}
           chamado={chamadoVisivel}
           aoVoltar={voltar}
           ehSuporte={ehSuporte}

@@ -158,6 +158,7 @@ export function mapearChamadoApi(c) {
   return {
     id: c.id,
     chamadoId: c.id,
+    triagemStatus: c.triagemStatus || null,
     notaAvaliacao: c.notaAvaliacao ?? null,
     comentarioAvaliacao: c.comentarioAvaliacao ?? null,
     avaliadoEm: c.avaliadoEm ?? null,
@@ -422,6 +423,12 @@ export async function baixarArquivoAnexo(anexoId, nomeArquivo) {
 }
 
 /** GET /chamados/{id} com suporte a busca simultânea de anexos e mensagens. */
+export async function obterResumoChamado(id, { signal } = {}) {
+  const { data } = await api.get('/chamados/' + encodeURIComponent(id), { signal });
+  if (String(data?.id) !== String(id)) throw new Error('Resposta do chamado inválida.');
+  return mapearDetalheChamadoApi(data);
+}
+
 export async function obterChamadoPorId(id, { signal } = {}) {
   if (id === undefined || id === null || String(id).trim() === '') {
     throw new Error('Chamado não informado.');

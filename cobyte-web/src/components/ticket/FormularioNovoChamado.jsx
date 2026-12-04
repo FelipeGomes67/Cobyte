@@ -493,7 +493,7 @@ export default function FormularioNovoChamado({ modoInicial = 'texto' }) {
           >
             <img src="/icons/enviar.svg" alt="" className="icone-enviar-branco" />
             <span>
-              {enviando ? 'Analisando e enviando...' : transcrevendo ? 'Transcrevendo...' : 'Enviar Chamado'}
+              {enviando ? 'Salvando chamado...' : transcrevendo ? 'Transcrevendo...' : 'Enviar Chamado'}
             </span>
           </button>
         </div>
