@@ -166,7 +166,7 @@ public class ConsultaChamadosService {
                 boolean aplicavel=rs.getObject("restante")!=null && !"CANCELADO".equals(m.get("status")) && !"MELHORIA".equals(m.get("prioridade"));
                 Long restante=aplicavel?rs.getLong("restante"):null;
                 m.put("slaPausado",parado); m.put("slaResolucaoRestanteSegundos",restante);
-                m.put("slaStatus",!aplicavel?"NAO_APLICAVEL":restante<0?"VIOLADO":"NO_PRAZO");
+                m.put("slaStatus",!aplicavel?"NAO_APLICAVEL":restante<0?"VIOLADO":Set.of("RESOLVIDO","FECHADO").contains(m.get("status"))?"CUMPRIDO":"NO_PRAZO");
                 String texto=!aplicavel?"Sem SLA":(restante<0?"Vencido há ":"")+Math.abs(restante)/3600+"h "+Math.abs(restante)%3600/60+"min";
                 m.put("slaTempoRestanteFormatado",(parado?"Pausado · ":"")+texto);
                 return m;
