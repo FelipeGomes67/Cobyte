@@ -41,12 +41,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
     "spring.datasource.username=sa",
     "spring.datasource.password=",
     "spring.jpa.hibernate.ddl-auto=create-drop",
+    "cobyte.ia.fila-habilitada=false",
     "cobyte.uploads.armazenamento=banco"
 })
 @AutoConfigureMockMvc
 @Transactional
 class CobyteApiApplicationTests {
     @Autowired MockMvc http;
+    @Autowired com.cobyte.api.service.ChamadoService filaTriagem;
     @Autowired UsuarioRepository usuarios;
     @Autowired com.cobyte.api.repository.LeituraChamadoRepository leituras;
     @Autowired com.cobyte.api.repository.PoliticaSlaRepository politicas;
@@ -921,7 +923,9 @@ class CobyteApiApplicationTests {
         var json = new MockMultipartFile("chamado","chamado.json","application/json",dados.getBytes(StandardCharsets.UTF_8));
         var evidencia = new MockMultipartFile("arquivos","evidencia.pdf","application/pdf","%PDF-1.7".getBytes(StandardCharsets.UTF_8));
         http.perform(multipart("/api/chamados").file(json).file(evidencia).header("Authorization",bearer(cliente)))
-                .andExpect(status().isCreated()).andExpect(jsonPath("$.responsavelId").value(tecnicoB.getId().intValue()));
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.triagemStatus").value("PENDENTE"))
+                .andExpect(jsonPath("$.responsavelId").doesNotExist());
+        filaTriagem.processarProximaTriagem();
         assertEquals(0, notificacoes.countByUsuarioIdAndLidaFalse(tecnicoA.getId()));
         org.junit.jupiter.api.Assertions.assertTrue(notificacoes.countByUsuarioIdAndLidaFalse(tecnicoB.getId()) > 0);
     }
@@ -1003,7 +1007,8 @@ class CobyteApiApplicationTests {
                 "{\"titulo\":\"Falha técnica\",\"descricao\":\"Operação essencial bloqueada\"}".getBytes(StandardCharsets.UTF_8));
         var arquivo=new MockMultipartFile("arquivos","evidencia.pdf","application/pdf","%PDF-1.7".getBytes(StandardCharsets.UTF_8));
         http.perform(multipart("/api/chamados").file(json).file(arquivo).header("Authorization",bearer(cliente)))
-                .andExpect(status().isCreated()).andExpect(jsonPath("$.slaMetaMinutos").value(75));
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.triagemStatus").value("PENDENTE"));
+        filaTriagem.processarProximaTriagem();
         var c=chamados.findBySolicitanteIdAndEmpresaIdOrderByAbertoEmDesc(cliente.getId(),a.getId()).get(0);
         assertEquals(c.getAbertoEm().plusMinutes(75),c.getPrazoResolucao());
         assertEquals(c.getAbertoEm().plusMinutes(15),c.getPrazoPrimeiraResposta());
@@ -1207,7 +1212,93 @@ class CobyteApiApplicationTests {
         var arquivo = new MockMultipartFile("arquivos", "evidencia.pdf", "application/pdf",
                 "%PDF-1.7".getBytes(StandardCharsets.UTF_8));
         http.perform(multipart("/api/chamados").file(dados).file(arquivo).header("Authorization", bearer(autor)))
-                .andExpect(status().isCreated());
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.triagemStatus").value("PENDENTE"));
+        filaTriagem.processarProximaTriagem();
+    }
+
+    @Test
+    void aberturaRetornaAntesDaIaETarefaPersisteParaRetomada() throws Exception {
+        var e=empresa("00000000000501"); var cliente=usuario("fila-cliente",PerfilUsuario.CLIENTE,e);
+        var c=abrirSemProcessar(cliente);
+        org.mockito.Mockito.verifyNoInteractions(classificador);
+        assertEquals("PENDENTE",c.getTriagemStatus());
+        assertEquals(1,anexos.findAll().stream().filter(a -> a.getChamado().getId().equals(c.getId())).count());
+        // Simula queda após a reserva: outra instância deve retomar quando a reserva expirar.
+        c.setTriagemStatus("PROCESSANDO"); c.setTriagemTentativas(1);
+        c.setTriagemToken("worker-interrompido"); c.setTriagemLeaseAte(java.time.LocalDateTime.now().minusMinutes(1));
+        chamados.saveAndFlush(c); entidades.clear();
+        when(classificador.classificar(org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.anyString(),
+            org.mockito.ArgumentMatchers.any(ContextoTriagemEmpresa.class))).thenReturn(Optional.empty());
+        filaTriagem.processarProximaTriagem(); entidades.flush(); entidades.clear();
+        var finalizado=chamados.findById(c.getId()).orElseThrow();
+        assertEquals("CONCLUIDA",finalizado.getTriagemStatus());
+        assertEquals(2,finalizado.getTriagemTentativas());
+        org.junit.jupiter.api.Assertions.assertNull(finalizado.getTriagemToken());
+        org.junit.jupiter.api.Assertions.assertTrue(classificacoes.findByChamadoId(c.getId()).isPresent());
+    }
+
+    @Test
+    void resultadoDaFilaNaoSobrescreveDecisaoHumanaDuranteInferencia() throws Exception {
+        var e=empresa("00000000000502"); var cliente=usuario("fila-humano",PerfilUsuario.CLIENTE,e);
+        var c=abrirSemProcessar(cliente);
+        when(classificador.classificar(org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.anyString(),
+            org.mockito.ArgumentMatchers.any(ContextoTriagemEmpresa.class))).thenAnswer(inv -> {
+                c.setPrioridade(com.cobyte.api.model.enums.Prioridade.BAIXA);
+                c.setCategoria(com.cobyte.api.model.enums.CategoriaChamado.ACESSO);
+                chamados.saveAndFlush(c);
+                return Optional.of(new com.cobyte.api.dto.response.ClassificacaoIaResultadoReponse(
+                    com.cobyte.api.model.enums.Prioridade.ALTA,com.cobyte.api.model.enums.CategoriaChamado.ERRO_FUNCIONAL,"Resposta atrasada"));
+            });
+        filaTriagem.processarProximaTriagem();
+        assertEquals("DISPENSADA",c.getTriagemStatus());
+        assertEquals(com.cobyte.api.model.enums.Prioridade.BAIXA,c.getPrioridade());
+        assertEquals(com.cobyte.api.model.enums.CategoriaChamado.ACESSO,c.getCategoria());
+        org.junit.jupiter.api.Assertions.assertTrue(classificacoes.findByChamadoId(c.getId()).isEmpty());
+    }
+
+    @Test
+    void tarefaComFalhasTemTentativasLimitadasESemPerdaDoChamado() throws Exception {
+        var e=empresa("00000000000503"); var cliente=usuario("fila-falha",PerfilUsuario.CLIENTE,e);
+        var c=abrirSemProcessar(cliente);
+        when(classificador.classificar(org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.anyString(),
+            org.mockito.ArgumentMatchers.any(ContextoTriagemEmpresa.class))).thenThrow(new IllegalStateException("Falha sintética"));
+        for(int i=0;i<3;i++) {
+            c.setTriagemDisponivelEm(java.time.LocalDateTime.now().minusSeconds(1)); chamados.saveAndFlush(c);
+            filaTriagem.processarProximaTriagem();
+        }
+        assertEquals("FALHOU",c.getTriagemStatus());
+        assertEquals(3,c.getTriagemTentativas());
+        org.junit.jupiter.api.Assertions.assertFalse(filaTriagem.processarProximaTriagem());
+        org.junit.jupiter.api.Assertions.assertTrue(chamados.existsById(c.getId()));
+        org.junit.jupiter.api.Assertions.assertNull(c.getPrioridade());
+    }
+
+    @Test
+    void tokenDeOutraReservaImpedeResultadoAtrasado() throws Exception {
+        var e=empresa("00000000000504"); var cliente=usuario("fila-reserva",PerfilUsuario.CLIENTE,e);
+        var c=abrirSemProcessar(cliente);
+        when(classificador.classificar(org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.anyString(),
+            org.mockito.ArgumentMatchers.any(ContextoTriagemEmpresa.class))).thenAnswer(inv -> {
+                // Simula outra instância assumindo a tarefa após uma reserva expirada.
+                c.setTriagemToken("nova-reserva"); chamados.saveAndFlush(c);
+                return Optional.of(new com.cobyte.api.dto.response.ClassificacaoIaResultadoReponse(
+                    com.cobyte.api.model.enums.Prioridade.ALTA,com.cobyte.api.model.enums.CategoriaChamado.ERRO_FUNCIONAL,"Resposta antiga"));
+            });
+        filaTriagem.processarProximaTriagem();
+        assertEquals("nova-reserva",c.getTriagemToken());
+        assertEquals("PROCESSANDO",c.getTriagemStatus());
+        org.junit.jupiter.api.Assertions.assertNull(c.getPrioridade());
+        org.junit.jupiter.api.Assertions.assertTrue(classificacoes.findByChamadoId(c.getId()).isEmpty());
+    }
+
+    private Chamado abrirSemProcessar(Usuario cliente) throws Exception {
+        var dados=new MockMultipartFile("chamado","chamado.json","application/json",
+            "{\"titulo\":\"Falha técnica\",\"descricao\":\"Não consigo salvar a operação\"}".getBytes(StandardCharsets.UTF_8));
+        var arquivo=new MockMultipartFile("arquivos","evidencia.pdf","application/pdf","%PDF-1.7".getBytes(StandardCharsets.UTF_8));
+        http.perform(multipart("/api/chamados").file(dados).file(arquivo).header("Authorization",bearer(cliente)))
+            .andExpect(status().isCreated()).andExpect(jsonPath("$.triagemStatus").value("PENDENTE"))
+            .andExpect(jsonPath("$.prioridade").doesNotExist());
+        return chamados.findBySolicitanteIdAndEmpresaIdOrderByAbertoEmDesc(cliente.getId(),cliente.getEmpresa().getId()).get(0);
     }
 
     private Empresa empresa(String cnpj) {

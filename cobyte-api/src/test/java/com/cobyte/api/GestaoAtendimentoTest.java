@@ -343,7 +343,8 @@ class GestaoAtendimentoTest {
         http.perform(get("/api/chamados/listagem").header("Authorization",bearer(tecnico)).param("visao","ativos").param("page","1"))
             .andExpect(status().isOk()).andExpect(jsonPath("pagina.content.length()").value(3));
         http.perform(get("/api/chamados/listagem").header("Authorization",bearer(tecnico)).param("visao","historico"))
-            .andExpect(status().isOk()).andExpect(jsonPath("pagina.totalElements").value(1));
+            .andExpect(status().isOk()).andExpect(jsonPath("pagina.totalElements").value(1))
+            .andExpect(jsonPath("pagina.content[0].slaStatus").value("CUMPRIDO"));
         http.perform(get("/api/chamados/listagem").header("Authorization",bearer(tecnico)).param("visao","ativos").param("busca","Teste 22"))
             .andExpect(status().isOk()).andExpect(jsonPath("pagina.totalElements").value(1));
         http.perform(get("/api/chamados/listagem").header("Authorization",bearer(tecnico)).param("size","101"))
