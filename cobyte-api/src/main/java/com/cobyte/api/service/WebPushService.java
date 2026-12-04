@@ -65,7 +65,12 @@ public class WebPushService {
      // Sem dados pessoais no aviso exibido na tela bloqueada.
      String titulo = "Cobyte: atualização no atendimento";
      String corpo = "Há uma nova atualização. Acesse o chamado para conferir.";
-     if ("CHAMADO_CRITICO".equals(evento.tipo())) {
+     if (evento.tipo().startsWith("TRIAGEM_")) {
+      titulo = "TRIAGEM_CANCELADA".equals(evento.tipo()) ? "Cobyte: chamado cancelado pela triagem"
+          : "TRIAGEM_FALHOU".equals(evento.tipo()) ? "Cobyte: triagem aguardando suporte"
+          : "Cobyte: triagem concluída";
+      corpo = "A análise automática foi atualizada. Abra o chamado para conferir os detalhes.";
+     } else if ("CHAMADO_CRITICO".equals(evento.tipo())) {
       titulo = "Cobyte: chamado crítico";
       corpo = "Um atendimento exige atenção imediata. Abra o chamado para conferir.";
      } else if ("SLA_EM_RISCO".equals(evento.tipo())) {

@@ -233,6 +233,15 @@ public class ChamadoService {
                 }
                 aplicarClassificacao(c.getId(), resultado, contexto);
                 concluirEstadoTriagem(c, "CONCLUIDA");
+                if (c.getStatus() != StatusChamado.CANCELADO) {
+                    boolean revisao = c.getCategoria() == null || c.getPrioridade() == null
+                        || resultado.map(r -> r.justificativa() != null && r.justificativa().contains("[Revisão necessária]")).orElse(true);
+                    notificacoes.emitir(c.getSolicitante(), null, c, revisao ? "TRIAGEM_REVISAO" : "TRIAGEM_CONCLUIDA",
+                        revisao ? "Triagem concluída com revisão pendente" : "Triagem do chamado concluída",
+                        c.getProtocolo() + (revisao
+                            ? " · A análise automática terminou. O suporte confirmará as informações pendentes."
+                            : " · A categoria, a prioridade e o SLA foram atualizados. Confira os detalhes do atendimento."));
+                }
             });
             log.info("Triagem em segundo plano concluída: chamado={}", trabalho.id());
         } catch (RuntimeException erro) {
@@ -257,6 +266,11 @@ public class ChamadoService {
 
     private void concluirEstadoTriagem(Chamado c, String estado) {
         auditoria.chamado(c, null, "TRIAGEM_PROCESSAMENTO", "triagemStatus", c.getTriagemStatus(), estado);
+        if ("FALHOU".equals(estado) && !"FALHOU".equals(c.getTriagemStatus())) {
+            notificacoes.emitir(c.getSolicitante(), null, c, "TRIAGEM_FALHOU",
+                "Triagem automática não concluída",
+                c.getProtocolo() + " · Seu chamado está salvo e aguarda classificação pelo suporte.");
+        }
         c.setTriagemStatus(estado); c.setTriagemToken(null); c.setTriagemLeaseAte(null);
         c.setTriagemContexto(java.util.Set.of("CONCLUIDA", "DISPENSADA", "FALHOU").contains(estado) ? null : c.getTriagemContexto());
     }
@@ -561,7 +575,7 @@ public class ChamadoService {
             auditoria.chamado(chamado, null, "CANCELAMENTO_IA", "status",
                     StatusChamado.ABERTO.name(), StatusChamado.CANCELADO.name());
             auditoria.chamado(chamado, null, "CANCELAMENTO_IA", "motivoCancelamento", null, motivo);
-            notificacoes.emitir(chamado.getSolicitante(), null, chamado, "STATUS",
+            notificacoes.emitir(chamado.getSolicitante(), null, chamado, "TRIAGEM_CANCELADA",
                     "Chamado cancelado pela triagem", motivo);
             return toResponse(chamado);
         }
