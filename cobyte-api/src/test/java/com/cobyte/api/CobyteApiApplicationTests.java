@@ -1267,6 +1267,7 @@ class CobyteApiApplicationTests {
             filaTriagem.processarProximaTriagem();
         }
         assertEquals("FALHOU",c.getTriagemStatus());
+        assertEquals(1,notificacoes.findAll().stream().filter(n -> n.getTipo().equals("TRIAGEM_FALHOU")).count());
         assertEquals(3,c.getTriagemTentativas());
         org.junit.jupiter.api.Assertions.assertFalse(filaTriagem.processarProximaTriagem());
         org.junit.jupiter.api.Assertions.assertTrue(chamados.existsById(c.getId()));
@@ -1289,6 +1290,65 @@ class CobyteApiApplicationTests {
         assertEquals("PROCESSANDO",c.getTriagemStatus());
         org.junit.jupiter.api.Assertions.assertNull(c.getPrioridade());
         org.junit.jupiter.api.Assertions.assertTrue(classificacoes.findByChamadoId(c.getId()).isEmpty());
+    }
+
+    @Test
+    void triagemNotificaSolicitanteUmaVezSemVazarParaOutrosUsuarios() throws Exception {
+        var e=empresa("00000000000511"); var cliente=usuario("aviso-triagem",PerfilUsuario.CLIENTE,e);
+        var colega=usuario("colega-aviso",PerfilUsuario.CLIENTE,e);
+        var externo=usuario("externo-aviso",PerfilUsuario.CLIENTE,empresa("00000000000512"));
+        var c=abrirSemProcessar(cliente);
+        when(classificador.classificar(org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.anyString(),
+            org.mockito.ArgumentMatchers.any(ContextoTriagemEmpresa.class))).thenReturn(Optional.of(
+                new com.cobyte.api.dto.response.ClassificacaoIaResultadoReponse(com.cobyte.api.model.enums.Prioridade.ALTA,
+                    com.cobyte.api.model.enums.CategoriaChamado.ERRO_FUNCIONAL,"Classificação confirmada")));
+        filaTriagem.processarProximaTriagem();
+        org.junit.jupiter.api.Assertions.assertFalse(filaTriagem.processarProximaTriagem());
+        var avisos=notificacoes.findAll().stream().filter(n -> n.getTipo().startsWith("TRIAGEM_")).toList();
+        assertEquals(1,avisos.size()); assertEquals("TRIAGEM_CONCLUIDA",avisos.get(0).getTipo());
+        assertEquals(cliente.getId(),avisos.get(0).getUsuario().getId());
+        assertEquals(c.getId(),avisos.get(0).getChamado().getId());
+        org.junit.jupiter.api.Assertions.assertTrue(avisos.get(0).getMensagem().contains(c.getProtocolo()));
+        http.perform(get("/api/notificacoes").param("filtro","chamados").header("Authorization",bearer(cliente)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("content[?(@.tipo=='TRIAGEM_CONCLUIDA')].chamadoId")
+                .value(org.hamcrest.Matchers.hasItem(c.getIdPublico().toString())));
+        for(var outro:java.util.List.of(colega,externo))
+            http.perform(get("/api/notificacoes").header("Authorization",bearer(outro)))
+                .andExpect(status().isOk()).andExpect(jsonPath("content[?(@.tipo=='TRIAGEM_CONCLUIDA')]").isEmpty());
+    }
+
+    @Test
+    void triagemParcialGeraAvisoDeRevisaoEPreservaPreferenciaDoCliente() throws Exception {
+        var e=empresa("00000000000513"); var cliente=usuario("aviso-revisao",PerfilUsuario.CLIENTE,e);
+        var c=abrirSemProcessar(cliente);
+        when(classificador.classificar(org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.anyString(),
+            org.mockito.ArgumentMatchers.any(ContextoTriagemEmpresa.class))).thenReturn(Optional.empty());
+        filaTriagem.processarProximaTriagem();
+        assertEquals(1,notificacoes.findAll().stream().filter(n -> n.getTipo().equals("TRIAGEM_REVISAO")).count());
+        cliente.setPreferenciasNotificacao(java.util.Map.of("alteracoesStatus",false)); usuarios.saveAndFlush(cliente);
+        var segundo=abrirSemProcessar(cliente);
+        filaTriagem.processarProximaTriagem();
+        assertEquals("CONCLUIDA",segundo.getTriagemStatus());
+        assertEquals(1,notificacoes.findAll().stream().filter(n -> n.getTipo().startsWith("TRIAGEM_")).count());
+        assertEquals("CONCLUIDA",c.getTriagemStatus());
+    }
+
+    @Test
+    void cancelamentoPelaTriagemEmiteUmUnicoAvisoComMotivo() throws Exception {
+        var e=empresa("00000000000514"); var cliente=usuario("aviso-cancelado",PerfilUsuario.CLIENTE,e);
+        var c=abrirSemProcessar(cliente);
+        when(classificador.classificar(org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.anyString(),
+            org.mockito.ArgumentMatchers.any(ContextoTriagemEmpresa.class))).thenReturn(Optional.of(
+                new com.cobyte.api.dto.response.ClassificacaoIaResultadoReponse(null,null,"Relato fora do escopo",null,null,null,true,
+                    "O relato não corresponde a uma solicitação de suporte da empresa.")));
+        filaTriagem.processarProximaTriagem();
+        filaTriagem.processarProximaTriagem();
+        assertEquals(StatusChamado.CANCELADO,c.getStatus());
+        var avisos=notificacoes.findAll().stream().filter(n -> n.getTipo().startsWith("TRIAGEM_")).toList();
+        assertEquals(1,avisos.size());
+        assertEquals("TRIAGEM_CANCELADA",avisos.get(0).getTipo());
+        org.junit.jupiter.api.Assertions.assertTrue(avisos.get(0).getMensagem().contains("não corresponde"));
     }
 
     private Chamado abrirSemProcessar(Usuario cliente) throws Exception {
