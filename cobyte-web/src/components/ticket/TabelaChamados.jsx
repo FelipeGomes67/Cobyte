@@ -53,7 +53,7 @@ export default function TabelaChamados({ tickets = [], query, onSearch, titulo =
   const alterar = (campo, valor) => { setFiltros(anterior => ({ ...anterior, [campo]: valor })); };
   const status = Object.values(STATUS_VISUAL).filter(item => todosStatus || historico === ['Resolvido', 'Fechado', 'Cancelado'].includes(item.nome));
   const prioridades = [...Object.values(PRIORIDADE_VISUAL), { nome: 'Não aplicável', cor: '#475569' }];
-  const cards = porPrioridade ? prioridades.map(p => p.nome === 'Não aplicável' ? { ...p, nome: 'Cancelado' } : p) : status;
+  const cards = porPrioridade ? Object.values(PRIORIDADE_VISUAL) : status;
   const responsaveis = remoto?.responsaveis || opcoesTecnicos(tickets);
   const filtrados = remoto ? tickets : tickets.filter(t =>
     normalizar([t.protocolo, t.id, t.titulo, t.title].join(' ')).includes(normalizar(query)) &&
