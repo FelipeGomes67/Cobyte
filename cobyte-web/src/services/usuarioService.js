@@ -13,6 +13,7 @@ export async function listarUsuariosPendentes() {
 }
 export async function aprovarUsuario(id) {
   const { data } = await api.patch('/api/usuarios/' + encodeURIComponent(id) + '/aprovar', {});
+  if (String(data?.id) !== String(id) || data?.aprovado !== true) throw new Error('A API não confirmou a aprovação. Atualize a lista antes de tentar novamente.');
   return data;
 }
 export async function listarUsuariosEmpresa({ page = 0, busca = '', perfil = '' }, signal) {

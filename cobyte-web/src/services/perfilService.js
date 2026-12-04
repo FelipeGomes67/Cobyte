@@ -25,6 +25,8 @@ export async function obterPerfil() {
  */
 export async function atualizarPerfil(dados) {
   const { data } = await api.put('/usuarios/me', dados);
+  if (data?.id == null || typeof data.nome !== 'string' || typeof data.email !== 'string')
+    throw new Error('A API não confirmou os dados do perfil. Atualize a tela antes de tentar novamente.');
   return data;
 }
 
@@ -36,7 +38,8 @@ export default {
 
 
 export async function alterarSenha(senhaAtual, novaSenha) {
-  await api.post('/usuarios/alterar-senha', { senhaAtual, novaSenha });
+  const resposta = await api.post('/usuarios/alterar-senha', { senhaAtual, novaSenha });
+  if (resposta.status !== 204) throw new Error('A API não confirmou a alteração da senha.');
 }
 export async function enviarFoto(foto) {
   return enviarEConfirmarFoto(api, foto);

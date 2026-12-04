@@ -12,5 +12,10 @@ export async function marcarNotificacao(id) {
   await api.put(id == null ? '/notificacoes/marcar-todas-lidas' : '/notificacoes/' + id + '/lida');
   window.dispatchEvent(new CustomEvent(EVENTO_NOTIFICACOES, { detail: { id } }));
 }
-export async function consultarPreferencias() { return (await api.get('/usuarios/me/configuracoes-notificacao')).data; }
-export async function salvarPreferencias(dados) { return (await api.put('/usuarios/me/configuracoes-notificacao', dados)).data; }
+function validarPreferencias(dados) {
+  if (!dados || !['novasMensagens','alteracoesStatus','atribuicoes'].every(k => typeof dados[k] === 'boolean'))
+    throw new Error('A API não confirmou as preferências de notificação.');
+  return dados;
+}
+export async function consultarPreferencias() { return validarPreferencias((await api.get('/usuarios/me/configuracoes-notificacao')).data); }
+export async function salvarPreferencias(dados) { return validarPreferencias((await api.put('/usuarios/me/configuracoes-notificacao', dados)).data); }
