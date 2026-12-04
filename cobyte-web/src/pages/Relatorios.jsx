@@ -1,3 +1,5 @@
+import { useAutenticacao } from '../hooks/useAuth';
+import { prepararRelatorio, baixarCsvRelatorio } from '../utils/exportacaoRelatorios';
 import SkeletonLoading from '../components/common/SkeletonLoading';
 import { formatChartNumber } from '../utils/chartUtils';
 import { BarrasResumo } from "../components/reports/ResumoEmpresa";
@@ -167,6 +169,9 @@ function MonthlyHighlights({ trend, year }) {
 }
 
 export default function ReportsPage() {
+  const { usuario } = useAutenticacao();
+  const [exportando, setExportando] = useState(false);
+  const [erroExportacao, setErroExportacao] = useState('');
   const { tickets: todos, loading, error } = useTickets();
   const [tecnico, setTecnico] = useState("");
   const [inicio, setInicio] = useState("");
@@ -195,6 +200,17 @@ export default function ReportsPage() {
       );
   const years = getReportYears();
   const [selectedYear, setSelectedYear] = useState(() => years[0]);
+  async function exportar(formato) {
+    if (exportando) return;
+    setExportando(true); setErroExportacao('');
+    try {
+      const r = prepararRelatorio({ tickets, empresa: usuario?.empresaNome || usuario?.empresa,
+        inicio, fim, tecnico: tecnicos.find(t => t.valor === tecnico)?.nome || 'Todos', ano: selectedYear });
+      if (formato === 'csv') baixarCsvRelatorio(r);
+      else { const { baixarPdfRelatorio } = await import('../utils/exportacaoPdf'); baixarPdfRelatorio(r); }
+    } catch (erro) { setErroExportacao(erro.message || 'Não foi possível exportar. Tente novamente.'); }
+    finally { setExportando(false); }
+  }
   if (loading)
     return (
       <SkeletonLoading variante="dashboard" mensagem="Carregando relatórios..." />
@@ -255,6 +271,13 @@ export default function ReportsPage() {
           {tickets.length} chamados no recorte
         </span>
       </div>
+      <div className="relatorio-exportacao">
+        <button type="button" className="secondary-button" disabled={exportando || Boolean(error) || (inicio && fim && inicio > fim)} onClick={() => exportar('csv')}>Exportar CSV</button>
+        <button type="button" className="primary-button" disabled={exportando || Boolean(error) || (inicio && fim && inicio > fim)} onClick={() => exportar('pdf')}>{exportando ? 'Preparando arquivo...' : 'Exportar PDF'}</button>
+        <span>Exporta os chamados dos filtros atuais e a evolução mensal do ano selecionado.</span>
+      </div>
+      {erroExportacao && <p role="alert">{erroExportacao}</p>}
+      {inicio && fim && inicio > fim && <p role="alert">A data final deve ser igual ou posterior à inicial.</p>}
       {error && (
         <div className="data-warning" role="status">
           {error}

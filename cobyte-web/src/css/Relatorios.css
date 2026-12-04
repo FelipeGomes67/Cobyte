@@ -1431,3 +1431,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.relatorio-exportacao { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0 0 22px; }
+.relatorio-exportacao button { font-size: 15px; min-height: 44px; }
+.relatorio-exportacao > span { color: #526176; font-size: 13px; line-height: 1.6; }
+@media (max-width: 480px) { .relatorio-exportacao button { flex: 1 1 140px; } }
