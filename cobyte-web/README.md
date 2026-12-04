@@ -2,6 +2,21 @@
 
 Frontend React e Vite com login e cadastro integrados à API Spring Boot em `../cobyte-api`.
 
+## Tecnologias
+
+- **React 19** e **JavaScript/JSX**: interface baseada em componentes e hooks.
+- **Vite 8**: servidor de desenvolvimento e ferramenta de build, com `@vitejs/plugin-react`.
+- **React Router 7**: navegação no cliente e definição das rotas da aplicação.
+- **Axios**: comunicação HTTP com a API Spring Boot.
+- **Lucide React**: ícones da interface.
+- **CSS**: estilos próprios organizados em arquivos CSS, com variáveis, layouts responsivos e fontes locais. Os títulos também usam Big Shoulders Text, carregada do Google Fonts.
+- **PWA e notificações**: manifesto web, service workers próprios e suporte opcional a Web Push usando APIs do navegador.
+- **ESLint 10**: análise estática, com regras para React Hooks e React Refresh.
+- **Node.js `node:test`**: testes automatizados nativos, sem framework externo de testes.
+- **Vercel**: configuração de deploy e rewrite de rotas SPA em `vercel.json`.
+
+**Dependências presentes, sem uso direto identificado no código da aplicação:** Tailwind CSS, `clsx` e `tailwind-merge`. A interface atual usa CSS próprio; não foi encontrada configuração ou importação de Tailwind no código-fonte.
+
 ## Executar
 
 Inicie a API na porta 8080 e execute neste diretório:
