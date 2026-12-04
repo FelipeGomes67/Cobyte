@@ -1,22 +1,22 @@
 # Cobyte
 
-Sistema de gestão de chamados de suporte para ambientes de laboratório. Reúne abertura por texto ou áudio, triagem por IA local, atendimento com chat, controle de SLA, notificações e avaliação do atendimento.
+Plataforma SaaS B2B de gestão de chamados, com isolamento de dados por empresa contratante e triagem por IA contextualizada ao negócio. Reúne abertura por texto ou áudio, triagem por IA local, atendimento com chat, controle de SLA, notificações e avaliação do atendimento.
 
 ## Funcionalidades
 
-- Cadastro público com nome da empresa informado livremente. O suporte ou ADMIN vincula o cliente a uma empresa oficial antes de liberar os chamados.
+- Cadastro público de CLIENTE com busca por CNPJ exato de empresa existente. A conta nasce vinculada e pendente; o SUPORTE ou ADMIN da própria empresa aprova o acesso antes do login.
 - Abertura de chamados com evidência obrigatória e opção de transcrever áudio. O relato transcrito pode ser revisado antes do envio.
 - O botão de gravação mostra pausa enquanto captura áudio e volta ao microfone quando pausado, permitindo retomar a gravação.
 - Triagem com categoria, prioridade, título técnico sugerido, sintoma e impacto operacional. Dados insuficientes ficam sinalizados para revisão.
 - Chat com identificação do autor, foto, anexos e mensagens internas do suporte.
-- Técnicos e administradores participantes podem marcar “Nota interna — somente suporte” antes de enviar. Essas mensagens são destacadas na conversa, não aparecem para clientes e não contam como primeira resposta do SLA. Após enviar, o campo volta ao modo de mensagem pública.
+- Técnicos participantes podem marcar “Nota interna — somente suporte” antes de enviar. Essas mensagens são destacadas na conversa, não aparecem para clientes e não contam como primeira resposta do SLA. Após enviar, o campo volta ao modo de mensagem pública.
 - Participação de mais de um técnico no atendimento.
 - Fluxo controlado de status, cancelamento com justificativa e avaliação de 1 a 5 estrelas pelo solicitante.
 - Resolução exige descrição da solução e novos arquivos de comprovação, salvos com técnico e data. Reaberturas preservam as evidências e exigem uma nova comprovação para resolver novamente.
 - SLA pausado enquanto o chamado aguarda o solicitante. A resposta do cliente retoma o atendimento e a contagem do prazo.
 - Notificações no sino e em uma página própria, preferências, e-mails com contexto e Web Push opcional por dispositivo.
 - Alertas específicos para chamados críticos e para prazos de SLA com até uma hora restante.
-- Dashboard, histórico, filtros e relatórios. Os principais problemas da empresa aparecem em ordem decrescente de ocorrências, com desempate alfabético.
+- Dashboard operacional, histórico, filtros e relatórios com exportação CSV/PDF. Dashboard de gestão do ADMIN com rankings de avaliação e resolução por suporte e de solicitações por cliente. Os principais problemas da empresa aparecem em ordem decrescente de ocorrências, com desempate alfabético.
 - Perfil com edição de dados, foto com recorte e zoom, layout responsivo e alteração de senha. O salvamento da foto aguarda sua preparação e confirma o perfil e a leitura da imagem na API antes de mostrar sucesso.
 - Recuperação de senha por e-mail em três etapas: solicitar o código, validá-lo na tela “Confira seu e-mail” e cadastrar a nova senha na próxima tela. O código de 6 dígitos expira em 10 minutos e fica bloqueado após 5 erros. A validação gera uma autorização temporária de uso único; a troca da senha revoga as sessões anteriores.
 - Administração de usuários, perfis, vínculos de empresa e exclusão definitiva de chamados e registros associados.
@@ -29,9 +29,10 @@ Sistema de gestão de chamados de suporte para ambientes de laboratório. Reúne
 | --- | --- |
 | CLIENTE | Abrir e acompanhar seus chamados, consultar chamados da empresa e interagir nos atendimentos permitidos. |
 | SUPORTE | Atender chamados, participar como técnico, confirmar classificação, acompanhar métricas e vincular clientes pendentes. |
-| ADMIN | Gerenciar usuários, perfis, clientes pendentes, configurações e exclusões da própria empresa; consultar avaliações, desempenho e auditoria, além do atendimento completo em somente leitura, incluindo notas internas e evidências de resolução. Não altera status, reabre, assume ou envia mensagens nos chamados. |
+| SUPER_ADMIN | Gerenciar empresas contratantes e criar o administrador inicial. Não participa dos chamados nem possui visão operacional global. |
+| ADMIN | Dashboard de gestão; gerenciar usuários, perfis, clientes pendentes, diretrizes de IA, SLA e exclusões da própria empresa; consultar avaliações, desempenho e auditoria, além do atendimento completo em somente leitura, incluindo notas internas e evidências de resolução. Não altera status, reabre, assume ou envia mensagens nos chamados. |
 
-O cliente não altera a própria empresa no perfil. O cadastro público cria contas CLIENTE; contas internas devem ser provisionadas ou gerenciadas por um ADMIN autorizado. Não há credenciais padrão documentadas para acesso.
+O cliente não altera a própria empresa no perfil. O cadastro público cria contas CLIENTE; contas CLIENTE e SUPORTE são gerenciadas pelo ADMIN da própria empresa. O SUPER_ADMIN provisiona o administrador inicial. ADMIN, SUPORTE e CLIENTE exigem vínculo empresarial; SUPER_ADMIN não possui empresa. Não há credenciais padrão documentadas para acesso.
 
 ## Tecnologias e estrutura
 
@@ -95,7 +96,7 @@ ollama list
 
 O padrão do código é `qwen2.5:7b`. A variável `OLLAMA_MODEL` permite substituí-lo; se estiver definida no `.env` ou no IntelliJ IDEA, use `qwen2.5:7b` para manter esse modelo. O nome configurado deve coincidir com um modelo instalado na máquina que executa o Ollama.
 
-A triagem permite até 60 segundos no total, com limite de leitura HTTP de 55 segundos. Esses prazos podem ser ajustados por `IA_TIMEOUT_MS` e `IA_HTTP_READ_TIMEOUT_MS`, mantendo o HTTP abaixo do prazo total. O envio pelo front-end aguarda até 90 segundos para incluir upload e persistência. O modelo permanece carregado por 15 minutos após a chamada, reduzindo recargas entre atendimentos e mantendo a memória ocupada nesse período. O fallback por regras continua ativo. Uma resposta preenchida pela IA ainda pode estar incorreta; o suporte deve conferir a classificação e os avisos de revisão.
+A triagem permite até 60 segundos no total, com limite de leitura HTTP de 55 segundos. Esses prazos podem ser ajustados por `IA_TIMEOUT_MS` e `IA_HTTP_READ_TIMEOUT_MS`, mantendo o HTTP abaixo do prazo total. O envio pelo front-end aguarda até 90 segundos para upload e persistência, mas não espera a classificação: a IA processa depois da confirmação do chamado. O modelo permanece carregado por 15 minutos após a chamada, reduzindo recargas entre atendimentos e mantendo a memória ocupada nesse período. O fallback por regras continua ativo. Uma resposta preenchida pela IA ainda pode estar incorreta; o suporte deve conferir a classificação e os avisos de revisão.
 
 ### 2. Preparar e iniciar a transcrição
 
@@ -237,6 +238,44 @@ O modo `local` usa as pastas configuradas por `UPLOADS_DIRETORIO` e `UPLOADS_DIR
 
 O arquivo [bancoDeDados/cobyte.sql](bancoDeDados/cobyte.sql) documenta o banco e suas tabelas em SQL puro. Ele é apenas uma referência. A configuração da aplicação usa `DB_URL`, `spring.jpa.hibernate.ddl-auto=update` e mantém o Flyway desabilitado.
 
+## Triagem em segundo plano
+
+O POST /api/chamados confirma chamado, evidências e tarefa na mesma transação e retorna 201 com triagemStatus=PENDENTE. O navegador abre os detalhes após o upload e a persistência, sem esperar o Ollama.
+
+Um worker dedicado verifica a fila a cada 3 segundos, reserva uma tarefa e consulta a IA fora de transações de banco. O snapshot das diretrizes da empresa é preservado desde a abertura. Estados: PENDENTE, PROCESSANDO, CONCLUIDA, DISPENSADA e FALHOU. Registros anteriores mantêm o estado nulo.
+
+A reserva dura pelo menos 5 minutos (ou o timeout da IA mais 60 segundos, se maior). Após uma interrupção, outro worker retoma a tarefa quando a reserva expirar. Um token impede um worker antigo de aplicar seu resultado depois da retomada. São no máximo 3 tentativas, com 30 e 60 segundos de espera entre falhas. Depois disso o chamado permanece salvo para classificação manual, sem prioridade inventada.
+
+Cancelamentos, classificações e alterações humanas de status, categoria ou prioridade feitas durante a inferência são preservados. Os detalhes atualizam somente os dados do chamado enquanto a triagem está pendente, sem baixar novamente mensagens e anexos.
+
+| Variável opcional da API | Padrão | Uso |
+| --- | --- | --- |
+| IA_QUEUE_ENABLED | true | Ativa o worker. Desligar deixa as tarefas aguardando um worker habilitado; não restaura o fluxo síncrono. |
+| IA_QUEUE_INTERVAL_MS | 3000 | Intervalo de verificação da fila, em milissegundos. |
+
+A fila é compartilhada por instâncias da API no mesmo banco. Cada instância executa uma tarefa por vez. O tempo de espera depende da carga e da capacidade do Ollama.
+
+## Banco existente e atualização no Neon
+
+Não execute o SQL completo de referência sobre um banco com dados. Faça backup e aplique apenas os scripts incrementais ainda pendentes, revisando seus comentários:
+
+1. 001_saas_papeis_e_aprovacao.sql: papéis e aprovação. Configure email_principal para selecionar o primeiro SUPER_ADMIN; revise o destino dos usuários antigos sem vínculo antes de usar em dados reais.
+2. 002_saas_sla_e_instrucoes_ia.sql: SLA por empresa e diretrizes.
+3. 003_saas_contexto_triagem.sql: auditoria do contexto aplicado pela IA.
+4. 004_saas_dados_assistente.sql: campos do assistente de preenchimento.
+5. 005_saas_auditoria.sql: auditoria empresarial.
+6. 006_evidencias_resolucao.sql: comprovação da resolução.
+7. 007_indices_consultas_chamados.sql: índices de leitura.
+8. 008_triagem_segundo_plano.sql: colunas e índice da fila durável.
+
+Em uma instalação que já está no último esquema anterior, aplique **008** no SQL Editor do Neon antes de reiniciar a API; aplique **007** também se ainda estiver pendente. O script 008 não reclassifica chamados antigos nem remove dados. Depois publique/reinicie a API e o frontend compatíveis. Flyway continua desabilitado; o controle de execução dos scripts ainda é manual.
+
+## Relatórios e atualização das telas
+
+O SUPORTE pode baixar relatórios CSV em UTF-8 e PDF. Os arquivos identificam empresa, técnico, intervalo de abertura e data de geração. A lista exportada respeita os filtros de abertura e técnico; o ano selecionado vale para a evolução mensal, como na tela. CSV neutraliza fórmulas em textos do usuário. PDF é gerado como texto, com paginação e biblioteca carregada somente ao exportar.
+
+As listagens usam paginação e filtros no servidor, com 20 itens por página. A revisão compartilhada no banco é verificada a cada 5 segundos enquanto a aba está visível; mudanças atualizam os dados sem F5, preservando filtros e seleção. Gráficos operacionais existentes usam uma projeção enxuta de dados; nem todos os gráficos têm agregação no servidor. O dashboard de gestão do ADMIN possui agregações e rankings da própria empresa.
+
 ## Regras do atendimento
 
 - O chamado começa em Aberto e entra em Em análise antes do atendimento.
@@ -254,7 +293,11 @@ A API verifica as permissões; ocultar um botão no frontend não substitui a au
 
 ### Tabelas auxiliares
 
-- `politica_sla`: a API cria as prioridades ausentes ao iniciar, com primeira resposta de 120 minutos e resolução de referência de 120, 240, 720 e 2880 minutos para Crítica, Alta, Média e Baixa. Valores existentes são preservados. A resolução efetiva continua seguindo as regras de `Prioridade`; a tabela configura a primeira resposta. Melhoria não recebe SLA.
+- politica_sla: padrões gerais de primeira resposta e resolução; prioridades ausentes são inicializadas sem sobrescrever valores existentes. Referências de resolução: 120, 240, 720 e 2880 minutos para Crítica, Alta, Média e Baixa.
+- empresa_politica_sla: personaliza ambos os prazos por empresa e prioridade, com precedência sobre os padrões. Alterações de configuração não recalculam chamados antigos em lote. A abertura e a troca de prioridade usam a política vigente. Melhoria e prioridade indefinida não recebem SLA.
+- empresa: guarda diretrizes de IA e dados do assistente.
+- registro_auditoria: registra alterações empresariais.
+- chamado.triagem_*: fila durável da triagem inicial e snapshot do contexto empresarial.
 - `pausa_sla`: registra os intervalos em que o atendimento aguarda o solicitante.
 - `leitura_chamado`: guarda a última mensagem lida por usuário e chamado; fica vazia enquanto nenhuma conversa com mensagens tiver sido confirmada.
 - `inscricao_push`: guarda os navegadores autorizados para Web Push; depende da configuração VAPID e da ativação no dispositivo.
@@ -272,6 +315,7 @@ Na pasta `cobyte-web`:
 
 ```powershell
 npm run lint
+npm test
 npm run build
 ```
 
@@ -299,7 +343,7 @@ Os testes de integração Java configuram H2 em memória. Os testes locais não 
 | Modelo Whisper não encontrado | Execute `preparar_modelo.py` com a Python da `.venv`, ou confira `STT_MODEL_PATH`. |
 | Triagem usa fallback | Confira `ollama list`, o serviço Ollama e se `OLLAMA_MODEL` corresponde ao modelo instalado. |
 | API não conecta ao banco | URL JDBC, usuário, senha, conectividade e SSL do banco hospedado. |
-| Cliente não consegue abrir chamado | Confirme se o suporte ou ADMIN já vinculou sua empresa. |
+| Cliente não consegue entrar ou abrir chamado | Confira o CNPJ, o vínculo e se SUPORTE ou ADMIN aprovou e manteve ativa a conta. |
 | Arquivo existe em uma máquina, mas não em outra | Confira o modo de armazenamento; arquivos locais não são compartilhados apenas pelo banco. |
 | Aviso sobre Mailpit ausente | Configure `MAILPIT_PATH` ou inicie um SMTP separado, se quiser testar e-mails. |
 | Frontend não alcança a API | Confira `VITE_API_URL`, a porta da API e as origens CORS autorizadas. |
