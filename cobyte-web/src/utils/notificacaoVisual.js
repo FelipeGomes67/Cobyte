@@ -1,6 +1,10 @@
-import { AlertTriangle, ClockAlert, Siren, ArrowLeftRight, Bell, CircleCheck, Flag, MessageCircle, UserRoundPlus } from 'lucide-react';
+import { AlertTriangle, ClockAlert, Siren, ArrowLeftRight, Bell, CircleCheck, Flag, MessageCircle, UserRoundPlus, Sparkles, CircleHelp, Ban } from 'lucide-react';
 
 const tipos = {
+  TRIAGEM_CONCLUIDA: { Icone: Sparkles, cor: '#1d4ed8', fundo: '#dbeafe' },
+  TRIAGEM_REVISAO: { Icone: CircleHelp, cor: '#b45309', fundo: '#fef3c7' },
+  TRIAGEM_CANCELADA: { Icone: Ban, cor: '#b91c1c', fundo: '#fee2e2' },
+  TRIAGEM_FALHOU: { Icone: AlertTriangle, cor: '#b45309', fundo: '#fef3c7' },
   CHAMADO_CRITICO: { Icone: Siren, cor: '#b91c1c', fundo: '#fee2e2', destaque: 'notificacao-critica' },
   SLA_EM_RISCO: { Icone: ClockAlert, cor: '#b91c1c', fundo: '#fee2e2', destaque: 'notificacao-sla' },
   MENSAGEM: { Icone: MessageCircle, cor: '#1d4ed8', fundo: '#dbeafe' },

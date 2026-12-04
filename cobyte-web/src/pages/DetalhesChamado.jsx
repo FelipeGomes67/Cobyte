@@ -21,6 +21,7 @@ import {
   LockKeyhole,
 } from 'lucide-react';
 import { useAutenticacao } from '../hooks/useAuth';
+import { EVENTO_NOTIFICACOES } from '../services/notificacaoService';
 import {
   obterChamadoPorId,
   obterResumoChamado,
@@ -1052,7 +1053,9 @@ export default function DetalhesChamado() {
           const leitura = controle.iniciarLeitura();
           try {
             const dados = await obterResumoChamado(codigo, { signal: leitura.signal });
-            if (ativo && leitura.vigente()) { setError(null); setChamado(anterior => ({ ...anterior, ...dados,
+            if (ativo && leitura.vigente()) {
+              if (!['PENDENTE', 'PROCESSANDO'].includes(dados.triagemStatus)) window.dispatchEvent(new Event(EVENTO_NOTIFICACOES));
+              setError(null); setChamado(anterior => ({ ...anterior, ...dados,
               anexos: anterior?.anexos || [], historico: anterior?.historico || [], historicoMensagens: anterior?.historicoMensagens || [] })); }
           } catch (erro) {
             if (ativo && leitura.vigente()) setError(erro.message || 'Não foi possível atualizar a triagem. Tentaremos novamente.');

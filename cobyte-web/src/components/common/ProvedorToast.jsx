@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Link } from 'react-router-dom';
 import { CheckCircle2, Info, X } from 'lucide-react';
 import { ContextoToast } from '../../context/toastContext';
 import '../../css/FeedbackCriacaoChamado.css';
@@ -31,7 +32,7 @@ function Toast({ aviso, aoFechar }) {
     onMouseEnter={() => setMouseSobre(true)} onMouseLeave={() => setMouseSobre(false)}
     onFocus={() => setComFoco(true)} onBlur={evento => { if (!evento.currentTarget.contains(evento.relatedTarget)) setComFoco(false); }}>
     <Icone className="toast-criacao-icone" size={24} aria-hidden="true" />
-    <div role="status" aria-live="polite" aria-atomic="true"><strong>{aviso.titulo}</strong><p>{aviso.mensagem}</p></div>
+    <div role="status" aria-live="polite" aria-atomic="true"><strong>{aviso.titulo}</strong><p>{aviso.mensagem}</p>{aviso.destino && <Link to={aviso.destino} onClick={aoFechar}>{aviso.textoAcao || 'Ver chamado'}</Link>}</div>
     <button type="button" onClick={() => setSaindo(true)} aria-label="Fechar confirmação"><X size={18} aria-hidden="true" /></button>
     <span className="toast-criacao-tempo" aria-hidden="true"><span style={{ animationPlayState: pausado || saindo ? 'paused' : 'running' }} /></span>
   </div>, document.body);

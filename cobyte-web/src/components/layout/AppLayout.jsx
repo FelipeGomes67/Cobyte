@@ -9,6 +9,7 @@ import ProfileMenu from './ProfileMenu';
 import NotificationDropdown from './NotificationDropdown';
 import ConfirmDialog from '../common/ConfirmDialog';
 import ProvedorToast from '../common/ProvedorToast';
+import AvisosTriagem from '../common/AvisosTriagem';
 import AvisoEmpresaPendente from '../common/AvisoEmpresaPendente';
 import { empresaPendente } from '../../utils/acessoUsuario';
 import { useAutenticacao } from '../../hooks/useAuth';
@@ -37,8 +38,8 @@ const pageNames = {
 };
 
 export default function AppLayout() {
-  const notificacoes = useNotificacoes(0, 6);
   const { usuario: user, desconectar: logout } = useAutenticacao();
+  const notificacoes = useNotificacoes(0, 20, 'todas', user?.perfil === 'CLIENTE' ? 5000 : 30000);
   const navigate = useNavigate();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -108,6 +109,7 @@ export default function AppLayout() {
 
   return (
     <ProvedorToast>
+    <AvisosTriagem usuario={user} dados={notificacoes} />
     <div className={`app-shell ${isReportsPage ? 'app-shell--reports' : ''} ${ehDashboard ? 'app-shell--dashboard' : ''}`}>
       <a className="skip-link" href="#conteudo-principal">Pular para o conteúdo</a>
       <Sidebar sidebarRef={menuRef} mobile={telaPequena} inert={logoutOpen} open={menuOpen} onNavigate={() => setMenuOpen(false)} user={user} onRequestLogout={() => { setMenuOpen(false); setLogoutOpen(true); }} />
@@ -133,7 +135,7 @@ export default function AppLayout() {
                 {notificacoes.naoLidas > 0 && <span className="topbar-badge">{notificacoes.naoLidas > 99 ? '99+' : notificacoes.naoLidas}</span>}
               </button>
               {notificationsOpen && (
-                <NotificationDropdown dados={notificacoes}
+                <NotificationDropdown dados={{ ...notificacoes, content: notificacoes.content.slice(0, 6) }}
                   onClose={() => setNotificationsOpen(false)}
                   onViewAll={openNotifications}
                 />
