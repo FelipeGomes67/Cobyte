@@ -31,6 +31,8 @@ cobyte:
     secret: ${JWT_SECRET}
     expiracao-minutos: ${JWT_EXPIRACAO_MINUTOS:120}
   ia:
+    fila-habilitada: ${IA_QUEUE_ENABLED:true}
+    fila-intervalo-ms: ${IA_QUEUE_INTERVAL_MS:3000}
     timeout-ms: ${IA_TIMEOUT_MS:60000}
     max-tokens: ${IA_MAX_TOKENS:768}
     http-connect-timeout-ms: ${IA_HTTP_CONNECT_TIMEOUT_MS:2000}

@@ -14,6 +14,14 @@ import java.util.Optional;
 
 public interface ChamadoRepository extends JpaRepository<Chamado, Long>, org.springframework.data.jpa.repository.JpaSpecificationExecutor<Chamado> {
     @Query("""
+        select c.id from Chamado c where
+          (c.triagemStatus='PENDENTE' and c.triagemDisponivelEm<=:agora)
+          or (c.triagemStatus='PROCESSANDO' and c.triagemLeaseAte<=:agora)
+        order by c.abertoEm,c.id
+        """)
+    List<Long> buscarTriagensPendentes(@Param("agora") LocalDateTime agora, org.springframework.data.domain.Pageable pagina);
+
+    @Query("""
             select c.id from Chamado c where c.status in :ativos and
             ((c.prioridade = com.cobyte.api.model.enums.Prioridade.CRITICA and c.alertaCriticoEnviadoEm is null)
              or (c.status <> com.cobyte.api.model.enums.StatusChamado.AGUARDANDO_CLIENTE

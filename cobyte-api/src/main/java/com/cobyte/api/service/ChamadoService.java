@@ -56,6 +56,7 @@ public class ChamadoService {
     private final SlaChamadoService sla;
     private final AuditoriaService auditoria;
     private final ResolucaoChamadoService resolucoes;
+    private final tools.jackson.databind.ObjectMapper json;
 
     @Transactional(readOnly = true)
     public org.springframework.data.domain.Page<ChamadoResponse> filtrar(Long usuarioId, String busca,
@@ -146,12 +147,13 @@ public class ChamadoService {
 
     @Value("${spring.ai.ollama.chat.options.model}")
     private String modeloIa;
+    @Value("${cobyte.ia.timeout-ms:60000}") private long timeoutTriagemMs;
 
     // ---------------------------------------------------------------
     // Abertura
     // ---------------------------------------------------------------
 
-    /** Abre o chamado, classifica com IA e calcula os prazos de SLA. */
+    /** Salva o chamado e agenda sua triagem e cálculo do SLA em segundo plano. */
     public ChamadoResponse abrir(Long solicitanteId, AbrirChamadoRequest req) {
         return abrir(solicitanteId, req, List.of());
     }
@@ -179,43 +181,84 @@ public class ChamadoService {
         // Falha rápida (sem gastar tempo de IA) se o solicitante não puder abrir chamados.
         exigirSolicitanteCliente(buscarUsuario(solicitanteId));
 
-        // ETAPA 1 (Transação DB): Salva o chamado inicial e envia os anexos para obter o chamadoId
-        var abertura = tx.execute(status -> {
+        // O chamado, as evidências e a tarefa são confirmados juntos. A IA não participa do POST.
+        return tx.execute(status -> {
             Long id = criarChamado(solicitanteId, req);
             arquivos.forEach(arquivo -> anexos.enviar(id, solicitanteId, arquivo));
             if (audio != null) anexos.enviarAudio(id, solicitanteId, audio);
             var chamado = chamadoRepository.findById(id).orElseThrow();
-            return new AberturaTriagem(id, ContextoTriagemEmpresa.from(chamado.getEmpresa()));
+            chamado.setTriagemStatus("PENDENTE");
+            chamado.setTriagemTentativas(0);
+            chamado.setTriagemDisponivelEm(LocalDateTime.now());
+            chamado.setTriagemContexto(json.writeValueAsString(ContextoTriagemEmpresa.from(chamado.getEmpresa())));
+            return toResponse(chamado);
         });
-        Long chamadoId = abertura.chamadoId();
-        var contexto = abertura.contexto();
-
-        // ETAPA 2 (Fora da Transação): Executa a chamada do classificador IA
-        final Optional<ClassificacaoIaResultadoReponse> ia = triarComIa(req, contexto);
-
-        // ETAPA 3 (Transação DB): Grava prioridade, categoria, SLA e salva a entidade ClassificacaoIa
-        try {
-            return tx.execute(status -> aplicarClassificacao(chamadoId, ia, contexto));
-        } catch (Exception e) {
-            log.error("Erro ao aplicar classificação no chamado {}: {}. Tentando triagem padrão.", chamadoId, e.getMessage(), e);
-            try {
-                return tx.execute(status -> aplicarClassificacao(chamadoId, Optional.of(respostaPadraoIa()), contexto));
-            } catch (Exception e2) {
-                log.error("Triagem padrão também falhou no chamado {}: {}. Aplicando classificação mínima.", chamadoId, e2.getMessage(), e2);
-                return tx.execute(status -> {
-                    Chamado chamado = chamadoRepository.findById(chamadoId).orElseThrow();
-                    return toResponse(chamado);
-                });
-            }
-        }
     }
 
-    private record AberturaTriagem(Long chamadoId, ContextoTriagemEmpresa contexto) {}
+    private record TrabalhoTriagem(Long id, String token, String titulo, String descricao, String contexto) {}
 
-    /** Executa a triagem fora de transação, respeitando cobyte.ia.timeout-ms e normalizando resposta ausente. */
-    private Optional<ClassificacaoIaResultadoReponse> triarComIa(AbrirChamadoRequest req, ContextoTriagemEmpresa contexto) {
-        return classificador.classificar(req.titulo(), req.descricao(), contexto)
-                .or(() -> Optional.of(respostaPadraoIa()));
+    /** Uma tarefa por vez por worker; reserva confirmada antes de chamar o Ollama. */
+    public boolean processarProximaTriagem() {
+        var trabalho = tx.execute(status -> {
+            var agora = LocalDateTime.now();
+            var ids = chamadoRepository.buscarTriagensPendentes(agora, org.springframework.data.domain.PageRequest.of(0, 1));
+            if (ids.isEmpty()) return null;
+            var c = chamadoRepository.findParaAvaliacao(ids.get(0)).orElse(null);
+            if (c == null || !triagemDisponivel(c, agora)) return null;
+            int tentativas = c.getTriagemTentativas() == null ? 0 : c.getTriagemTentativas();
+            if (tentativas >= 3) {
+                concluirEstadoTriagem(c, "FALHOU");
+                return null;
+            }
+            String token = java.util.UUID.randomUUID().toString();
+            c.setTriagemStatus("PROCESSANDO"); c.setTriagemToken(token);
+            c.setTriagemTentativas(tentativas + 1);
+            c.setTriagemLeaseAte(agora.plusSeconds(Math.max(300, timeoutTriagemMs / 1000 + 60)));
+            return new TrabalhoTriagem(c.getId(), token, c.getTitulo(), c.getDescricao(), c.getTriagemContexto());
+        });
+        if (trabalho == null) return false;
+        try {
+            var contexto = json.readValue(trabalho.contexto(), ContextoTriagemEmpresa.class);
+            // Não há transação/conexão reservada durante a inferência.
+            var resultado = classificador.classificar(trabalho.titulo(), trabalho.descricao(), contexto)
+                    .or(() -> Optional.of(respostaPadraoIa()));
+            tx.executeWithoutResult(status -> {
+                var c = chamadoRepository.findParaAvaliacao(trabalho.id()).orElse(null);
+                if (c == null || !trabalho.token().equals(c.getTriagemToken())) return;
+                // Uma intervenção humana ou outra classificação nunca é sobrescrita por resultado atrasado.
+                if (c.getStatus() != StatusChamado.ABERTO || c.getPrioridade() != null || c.getCategoria() != null
+                        || classificacaoIaRepository.findByChamadoId(c.getId()).isPresent()) {
+                    concluirEstadoTriagem(c, "DISPENSADA");
+                    return;
+                }
+                aplicarClassificacao(c.getId(), resultado, contexto);
+                concluirEstadoTriagem(c, "CONCLUIDA");
+            });
+            log.info("Triagem em segundo plano concluída: chamado={}", trabalho.id());
+        } catch (RuntimeException erro) {
+            log.warn("Falha na tarefa de triagem: chamado={}, tipo={}", trabalho.id(), erro.getClass().getSimpleName());
+            tx.executeWithoutResult(status -> {
+                var c = chamadoRepository.findParaAvaliacao(trabalho.id()).orElse(null);
+                if (c == null || !trabalho.token().equals(c.getTriagemToken())) return;
+                if (c.getTriagemTentativas() >= 3) concluirEstadoTriagem(c, "FALHOU");
+                else {
+                    concluirEstadoTriagem(c, "PENDENTE");
+                    c.setTriagemDisponivelEm(LocalDateTime.now().plusSeconds(30L * c.getTriagemTentativas()));
+                }
+            });
+        }
+        return true;
+    }
+
+    private boolean triagemDisponivel(Chamado c, LocalDateTime agora) {
+        return "PENDENTE".equals(c.getTriagemStatus()) && c.getTriagemDisponivelEm() != null && !c.getTriagemDisponivelEm().isAfter(agora)
+            || "PROCESSANDO".equals(c.getTriagemStatus()) && c.getTriagemLeaseAte() != null && !c.getTriagemLeaseAte().isAfter(agora);
+    }
+
+    private void concluirEstadoTriagem(Chamado c, String estado) {
+        auditoria.chamado(c, null, "TRIAGEM_PROCESSAMENTO", "triagemStatus", c.getTriagemStatus(), estado);
+        c.setTriagemStatus(estado); c.setTriagemToken(null); c.setTriagemLeaseAte(null);
+        c.setTriagemContexto(java.util.Set.of("CONCLUIDA", "DISPENSADA", "FALHOU").contains(estado) ? null : c.getTriagemContexto());
     }
 
     private ClassificacaoIaResultadoReponse respostaPadraoIa() {
@@ -540,7 +583,7 @@ public class ChamadoService {
         }
 
         // Auditoria da triagem (justificativa + SLA em minutos). Sem try/catch: se falhar, a transação inteira
-        // é revertida e abrir() aplica a triagem padrão, em vez de salvar o chamado sem justificativa.
+        // é revertida e a tarefa durável agenda uma nova tentativa.
         ia.ifPresent(r -> classificacaoIaRepository.save(ClassificacaoIa.builder()
                 .chamado(chamado)
                 .categoriaSugerida(r.categoria() != null ? r.categoria() : categoria)

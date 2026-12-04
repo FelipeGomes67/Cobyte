@@ -81,7 +81,7 @@ public class ChamadoController {
         return chamadoService.avaliarChamado(identificador.interno(id), dto, UsuarioLogado.id(jwt));
     }
 
-    @Operation(summary = "Abrir chamado", description = "Somente CLIENTE vinculado a Empresa. Exige multipart com a parte chamado (JSON) e ao menos um arquivo na parte arquivos. JSON sem anexos retorna 400. Aceita texto ou relato transcrito e duração. Classifica com IA e aplica SLA; em falha da IA usa prioridade MEDIA.")
+    @Operation(summary = "Abrir chamado", description = "Somente CLIENTE vinculado a Empresa. Exige multipart com a parte chamado (JSON) e ao menos um arquivo na parte arquivos. JSON sem anexos retorna 400. Aceita texto ou relato transcrito e duração. Retorna o chamado salvo com triagemStatus=PENDENTE. A classificação e o SLA são calculados em segundo plano; falta de evidências permanece a definir.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Operação realizada com sucesso"),
             @ApiResponse(responseCode = "400", ref = "#/components/responses/DadosInvalidos"),
@@ -100,7 +100,7 @@ public class ChamadoController {
 
     @PostMapping(consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Abrir chamado com anexos", description = "Parte chamado: JSON; partes arquivos: imagens ou documentos obrigatórios. A IA recebe somente título e descrição.")
+    @Operation(summary = "Abrir chamado com anexos", description = "Parte chamado: JSON; partes arquivos: imagens ou documentos obrigatórios. Retorna o chamado salvo com triagem pendente. A IA recebe o relato e o contexto da empresa autenticada em segundo plano.")
     public ChamadoResponse abrirComAnexos(@Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
                                           @Valid @RequestPart("chamado") AbrirChamadoRequest request,
                                           @RequestPart(value = "arquivos", required = false) List<org.springframework.web.multipart.MultipartFile> arquivos,

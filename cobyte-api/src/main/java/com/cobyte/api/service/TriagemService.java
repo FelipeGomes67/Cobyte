@@ -68,6 +68,11 @@ public class TriagemService {
                 c.setPrioridade(r.prioridade());
                 politicaSla.recalcularPrazos(c);
             }
+            // Uma retriagem confirmada invalida a inferência inicial ainda em execução.
+            if (c.getTriagemStatus() != null) {
+                c.setTriagemStatus("DISPENSADA"); c.setTriagemToken(null);
+                c.setTriagemLeaseAte(null); c.setTriagemContexto(null);
+            }
             ia.setTecnicoSugerido(null);
             ia.setSlaMetaMinutos(politicaSla.resolver(c.getEmpresa().getId(), r.prioridade()).minutosResolucao());
             auditoria.registrar(c.getEmpresa().getId(), usuarios.findById(usuarioId).orElseThrow(), "RETRIAGEM_IA", "CHAMADO", c.getProtocolo(), antes,

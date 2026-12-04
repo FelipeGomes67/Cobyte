@@ -40,6 +40,17 @@ public class Chamado {
     @JoinColumn(name = "cancelado_por_id")
     private Usuario canceladoPor;
     private Double duracaoAudioSegundos;
+    // Fila durável da triagem inicial; null identifica chamados anteriores ao recurso.
+    @Column(length = 20)
+    private String triagemStatus;
+    private Integer triagemTentativas;
+    private LocalDateTime triagemDisponivelEm;
+    private LocalDateTime triagemLeaseAte;
+    @Column(length = 36)
+    private String triagemToken;
+    @Column(columnDefinition = "TEXT")
+    private String triagemContexto;
+
 
     @Builder.Default
     @Enumerated(EnumType.STRING)

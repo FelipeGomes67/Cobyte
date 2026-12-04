@@ -146,14 +146,14 @@ public class ConsultaChamadosService {
     private List<Map<String,Object>> linhas(String w,Map<String,Object> p,boolean incluirLeitura) {
         var linhas=jdbc.query("""
             select c.id as interno,c.id_publico,c.protocolo,c.titulo,ia.titulo_gerado_ia,c.status,c.prioridade,c.categoria,
-            c.categoria_personalizada,c.origem,e.nome as empresa,s.nome as solicitante,c.solicitante_id,
+            c.categoria_personalizada,c.triagem_status,c.origem,e.nome as empresa,s.nome as solicitante,c.solicitante_id,
             r.nome as responsavel,c.responsavel_id,c.aberto_em,c.resolvido_em,c.cancelado_em,c.prazo_resolucao,
             c.primeira_resposta_em,a.nota_avaliacao,
             """+RESTANTE+" as restante,"+(incluirLeitura?NOVA:"false")+" as nova "+FROM+w,p,(rs,i)->{
                 Map<String,Object> m=new LinkedHashMap<>();
                 m.put("_interno",rs.getLong("interno")); m.put("id",rs.getObject("id_publico").toString());
                 for(String[] campo: new String[][]{{"protocolo","protocolo"},{"titulo","titulo"},{"tituloGeradoIa","titulo_gerado_ia"},
-                    {"status","status"},{"prioridade","prioridade"},{"categoria","categoria"},{"categoriaPersonalizada","categoria_personalizada"},
+                    {"triagemStatus","triagem_status"},{"status","status"},{"prioridade","prioridade"},{"categoria","categoria"},{"categoriaPersonalizada","categoria_personalizada"},
                     {"origem","origem"},{"empresa","empresa"},{"solicitante","solicitante"},{"responsavel","responsavel"}})
                     m.put(campo[0],rs.getString(campo[1]));
                 for(String[] campo:new String[][]{{"abertoEm","aberto_em"},{"resolvidoEm","resolvido_em"},{"canceladoEm","cancelado_em"},
