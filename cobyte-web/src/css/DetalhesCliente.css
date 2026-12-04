@@ -34,8 +34,8 @@
 }
 
 .status-badge.aberto {
-  background-color: #fef3c7;
-  color: #d97706;
+  background-color: var(--status-aberto-fundo);
+  color: var(--status-aberto-texto);
 }
 
 .card-body p {

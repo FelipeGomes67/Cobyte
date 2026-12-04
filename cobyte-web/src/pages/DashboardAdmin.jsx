@@ -36,7 +36,7 @@ export default function DashboardAdmin() {
   const { data, loading, error } = useDadosChamados('gestao:' + dias, buscar, tentativa);
   const cards = [
     ['Total de chamados', data?.total, Ticket, 'azul'],
-    ['Em andamento', data?.ativos, Activity, 'roxo'],
+    ['Em andamento', data?.ativos, Activity, 'ciano'],
     ['Resolvidos e fechados', data?.concluidos, CircleCheck, 'verde'],
     ['Aguardando solicitante', data?.aguardando, Clock3, 'laranja'],
     ['Ativos com SLA vencido', data?.vencidos, TriangleAlert, 'vermelho'],

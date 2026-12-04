@@ -239,16 +239,16 @@ td {
   background: currentColor;
 }
 .status-tag.done {
-  color: #117d57;
-  background: #e7f7ef;
+  color: var(--status-resolvido-texto);
+  background: var(--status-resolvido-fundo);
 }
 .status-tag.open {
-  color: #2864cc;
-  background: #eaf2ff;
+  color: var(--status-aberto-texto);
+  background: var(--status-aberto-fundo);
 }
 .status-tag.progress {
-  color: #9a6811;
-  background: #fff4d9;
+  color: var(--status-em-atendimento-texto);
+  background: var(--status-em-atendimento-fundo);
 }
 .empty-state {
   padding: 28px 12px;
@@ -403,16 +403,16 @@ td {
   background: currentColor;
 }
 .status-tag.done {
-  color: #15976d;
-  background: #eaf8f2;
+  color: var(--status-resolvido-texto);
+  background: var(--status-resolvido-fundo);
 }
 .status-tag.open {
-  color: #3478dc;
-  background: #edf4ff;
+  color: var(--status-aberto-texto);
+  background: var(--status-aberto-fundo);
 }
 .status-tag.progress {
-  color: #ca861a;
-  background: #fff7e6;
+  color: var(--status-em-atendimento-texto);
+  background: var(--status-em-atendimento-fundo);
 }
 .empty-state {
   padding: 35px;

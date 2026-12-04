@@ -1,13 +1,19 @@
 // Paleta unica para badges, legendas e graficos de chamados.
 export const STATUS_VISUAL = {
-  ABERTO: { nome: 'Aberto', cor: '#1e40af', fundo: '#dbeafe' },
-  EM_ANALISE: { nome: 'Em análise', cor: '#581c87', fundo: '#f3e8ff' },
-  EM_ATENDIMENTO: { nome: 'Em atendimento', cor: '#9a3412', fundo: '#ffedd5' },
-  AGUARDANDO_SOLICITANTE: { nome: 'Aguardando solicitante', cor: '#713f12', fundo: '#fef08a' },
-  RESOLVIDO: { nome: 'Resolvido', cor: '#166534', fundo: '#dcfce7' },
-  FECHADO: { nome: 'Fechado', cor: '#374151', fundo: '#d1d5db' },
-  CANCELADO: { nome: 'Cancelado', cor: '#9d174d', fundo: '#fce7f3' },
+  ABERTO: { nome: 'Aberto', cor: '#2563eb', texto: '#1d4ed8', fundo: '#eff6ff' },
+  EM_ANALISE: { nome: 'Em análise', cor: '#7c3aed', texto: '#6d28d9', fundo: '#f5f3ff' },
+  EM_ATENDIMENTO: { nome: 'Em atendimento', cor: '#0891b2', texto: '#0e7490', fundo: '#ecfeff' },
+  AGUARDANDO_SOLICITANTE: { nome: 'Aguardando solicitante', cor: '#d97706', texto: '#92400e', fundo: '#fffbeb' },
+  RESOLVIDO: { nome: 'Resolvido', cor: '#16a34a', texto: '#166534', fundo: '#f0fdf4' },
+  FECHADO: { nome: 'Fechado', cor: '#64748b', texto: '#475569', fundo: '#f1f5f9' },
+  CANCELADO: { nome: 'Cancelado', cor: '#dc2626', texto: '#b91c1c', fundo: '#fef2f2' },
 };
+
+// CSS e componentes React compartilham a mesma fonte de cores.
+export const CORES_STATUS_CSS = Object.fromEntries(Object.entries(STATUS_VISUAL).flatMap(([codigo, visual]) => {
+  const prefixo = '--status-' + codigo.toLowerCase().replaceAll('_', '-');
+  return [[prefixo, visual.cor], [prefixo + '-texto', visual.texto], [prefixo + '-fundo', visual.fundo]];
+}));
 
 export const PRIORIDADE_VISUAL = {
   CANCELADO: STATUS_VISUAL.CANCELADO,

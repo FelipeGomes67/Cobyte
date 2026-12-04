@@ -87,7 +87,7 @@ export default function TabelaChamados({ tickets = [], query, onSearch, titulo =
     selecao.onAlterar([...novos]);
   }
   return <div className="lista-chamados" aria-busy={carregando}>
-    <div className="chamados-contadores">{cards.map(item => <article key={item.nome} style={{ '--contador-cor': item.cor }}>
+    <div className="chamados-contadores">{cards.map(item => <article key={item.nome} style={{ '--contador-cor': item.texto || item.cor }}>
       <span>{item.nome}</span><strong>{(remoto ? (porPrioridade ? remoto.prioridades : remoto.status)[item.nome] || 0 : tickets.filter(t => (porPrioridade ? t.prioridade || t.priority : t.status) === item.nome).length)}</strong>
     </article>)}</div>
     <div className="chamados-filtros">

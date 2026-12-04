@@ -92,20 +92,20 @@
   border-top: 3px solid var(--indicador-cor);
 }
 .empresa-indicador.azul {
-  --indicador-cor: #2563eb;
-  --indicador-fundo: #eff6ff;
+  --indicador-cor: var(--status-aberto);
+  --indicador-fundo: var(--status-aberto-fundo);
 }
-.empresa-indicador.laranja {
-  --indicador-cor: #c2410c;
-  --indicador-fundo: #fff7ed;
+.empresa-indicador.ciano {
+  --indicador-cor: var(--status-em-atendimento);
+  --indicador-fundo: var(--status-em-atendimento-fundo);
 }
 .empresa-indicador.verde {
-  --indicador-cor: #15803d;
-  --indicador-fundo: #f0fdf4;
+  --indicador-cor: var(--status-resolvido);
+  --indicador-fundo: var(--status-resolvido-fundo);
 }
-.empresa-indicador.roxo {
-  --indicador-cor: #7e22ce;
-  --indicador-fundo: #faf5ff;
+.empresa-indicador.ambar {
+  --indicador-cor: var(--status-aguardando-solicitante);
+  --indicador-fundo: var(--status-aguardando-solicitante-fundo);
 }
 .empresa-indicador-icone {
   display: grid;
@@ -118,6 +118,8 @@
   background: var(--indicador-fundo, #faf5ff);
 }
 .empresa-aguardando {
+  --indicador-cor: var(--status-aguardando-solicitante);
+  --indicador-fundo: var(--status-aguardando-solicitante-fundo);
   margin-top: 24px;
   overflow: hidden;
 }
@@ -141,8 +143,8 @@
   margin-left: auto;
   border-radius: 20px;
   padding: 6px 12px;
-  background: #faf5ff;
-  color: #7e22ce;
+  background: var(--status-aguardando-solicitante-fundo);
+  color: var(--status-aguardando-solicitante-texto);
   font-size: 18px;
 }
 .empresa-aguardando-titulo {

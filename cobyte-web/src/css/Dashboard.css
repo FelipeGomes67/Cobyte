@@ -324,10 +324,10 @@
   width: 18px;
   height: 4px;
   border-radius: 5px;
-  background: #3b82f6;
+  background: var(--status-aberto);
 }
 .dash-line-legend span:last-child i {
-  background: #10b981;
+  background: var(--status-resolvido);
 }
 .dash-plot {
   display: grid;
@@ -378,16 +378,16 @@
   stroke-linecap: round;
 }
 .dash-line--opened {
-  stroke: #3b82f6;
+  stroke: var(--status-aberto);
 }
 .dash-line--closed {
-  stroke: #10b981;
+  stroke: var(--status-resolvido);
 }
 .dash-point--opened {
-  fill: #3b82f6;
+  fill: var(--status-aberto);
 }
 .dash-point--closed {
-  fill: #10b981;
+  fill: var(--status-resolvido);
 }
 .dash-x-axis {
   position: relative;
@@ -427,10 +427,10 @@
   font-size: 11px;
 }
 .dash-tooltip-opened {
-  color: #3b82f6;
+  color: var(--status-aberto-texto);
 }
 .dash-tooltip-closed {
-  color: #10b981;
+  color: var(--status-resolvido-texto);
 }
 .dash-urgent {
   padding: 36px 24px 48px;

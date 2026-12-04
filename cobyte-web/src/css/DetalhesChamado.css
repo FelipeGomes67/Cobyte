@@ -116,18 +116,18 @@
 }
 
 .detalhes-chamado-page .status-tag.done {
-  color: #15976d;
-  background: #eaf8f2;
+  color: var(--status-resolvido-texto);
+  background: var(--status-resolvido-fundo);
 }
 
 .detalhes-chamado-page .status-tag.open {
-  color: #3478dc;
-  background: #edf4ff;
+  color: var(--status-aberto-texto);
+  background: var(--status-aberto-fundo);
 }
 
 .detalhes-chamado-page .status-tag.progress {
-  color: #ca861a;
-  background: #fff7e6;
+  color: var(--status-em-atendimento-texto);
+  background: var(--status-em-atendimento-fundo);
 }
 
 .detalhes-chamado-page .empty-state {
@@ -507,17 +507,6 @@
   font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.05em;
-}
-
-.detalhes-chamado-page .summary-progress {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 8px;
-  border-radius: 999px;
-  color: #15803d;
-  background: #dcfce7;
-  font-size: 0.75rem;
-  font-weight: 600;
 }
 
 .detalhes-chamado-page .summary-grid {

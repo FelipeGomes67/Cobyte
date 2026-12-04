@@ -7,8 +7,10 @@
 .gestao-indicador strong { display: block; color: #0f172a; font-size: 29px; line-height: 1.25; }
 .gestao-indicador small { display: block; margin-top: 6px; color: #64748b; font-size: 13px; }
 .gestao-indicador-icone, .gestao-ranking-icone { display: inline-flex; align-items: center; justify-content: center; width: 46px; height: 46px; flex: 0 0 46px; border-radius: 12px; background: var(--fundo, #eff6ff); color: var(--cor, #1d4ed8); }
-.gestao-cor-azul { --cor: #1d4ed8; --fundo: #eff6ff; } .gestao-cor-roxo { --cor: #6d28d9; --fundo: #f5f3ff; }
-.gestao-cor-verde { --cor: #047857; --fundo: #ecfdf5; } .gestao-cor-laranja { --cor: #b45309; --fundo: #fffbeb; }
+.gestao-cor-azul { --cor: var(--status-aberto); --fundo: var(--status-aberto-fundo); }
+.gestao-cor-ciano { --cor: var(--status-em-atendimento); --fundo: var(--status-em-atendimento-fundo); }
+.gestao-cor-verde { --cor: var(--status-resolvido); --fundo: var(--status-resolvido-fundo); }
+.gestao-cor-laranja { --cor: var(--status-aguardando-solicitante); --fundo: var(--status-aguardando-solicitante-fundo); }
 .gestao-cor-vermelho { --cor: #b91c1c; --fundo: #fef2f2; } .gestao-cor-ouro { --cor: #a16207; --fundo: #fef9c3; }
 .gestao-contexto { font-size: 13px; color: #64748b; line-height: 1.7; margin: 17px 0 23px; }
 .gestao-rankings { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 18px; }
@@ -16,14 +18,15 @@
 .gestao-ranking header { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 22px; }
 .gestao-ranking h2 { font: 600 17px/1.4 var(--font-body, '42dot Sans', sans-serif); color: #0f172a; margin: 0 0 7px; }
 .gestao-ranking p { color: #64748b; font-size: 13px; margin: 0; line-height: 1.6; }
-.gestao-ranking-nota { --cor: #a16207; --fundo: #fef9c3; } .gestao-ranking-resolvidos { --cor: #047857; --fundo: #ecfdf5; }
+.gestao-ranking-nota { --cor: #a16207; --fundo: #fef9c3; }
+.gestao-ranking-resolvidos { --cor: var(--status-resolvido); --cor-texto: var(--status-resolvido-texto); --fundo: var(--status-resolvido-fundo); }
 .gestao-ranking ol { padding: 0; margin: 0; list-style: none; display: grid; gap: 21px; }
 .gestao-ranking li { display: flex; align-items: flex-start; gap: 11px; }
 .gestao-posicao { width: 27px; height: 27px; border-radius: 8px; background: #f1f5f9; color: #475569; display: inline-flex; justify-content: center; align-items: center; flex: 0 0 27px; font-size: 13px; }
 .gestao-ranking-pessoa { flex: 1; min-width: 0; }
 .gestao-ranking-pessoa > div { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
 .gestao-ranking-pessoa strong { overflow-wrap: anywhere; color: #0f172a; font-size: 14px; font-weight: 500; }
-.gestao-ranking-pessoa b { white-space: nowrap; color: var(--cor, #1d4ed8); font-size: 15px; }
+.gestao-ranking-pessoa b { white-space: nowrap; color: var(--cor-texto, var(--cor, #1d4ed8)); font-size: 15px; }
 .gestao-barra { display: block; height: 7px; border-radius: 5px; background: #f1f5f9; margin: 9px 0; overflow: hidden; }
 .gestao-barra i { display: block; height: 100%; background: var(--cor, #2563eb); border-radius: inherit; }
 .gestao-ranking-pessoa small { font-size: 12px; color: #64748b; line-height: 1.5; }

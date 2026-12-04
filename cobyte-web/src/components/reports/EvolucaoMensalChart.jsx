@@ -6,12 +6,18 @@ import ChartTooltip from './ChartTooltip';
 import useChartSize from '../../hooks/useChartSize';
 import useHorizontalScroll from '../../hooks/useHorizontalScroll';
 import { getPendingCount } from '../../utils/reportMetrics';
+import { STATUS_VISUAL } from '../../utils/chamadoVisual';
 import { createAreaPath, createMonotonePath, formatChartNumber, getNiceScale } from '../../utils/chartUtils';
 
 const CHART_HEIGHT = 280;
 const DEFAULT_CHART_WIDTH = 1100;
 const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const SERIES = ['opened', 'resolved', 'pending'];
+const SERIES_VISUAL = {
+  opened: STATUS_VISUAL.ABERTO,
+  resolved: STATUS_VISUAL.RESOLVIDO,
+  pending: STATUS_VISUAL.AGUARDANDO_SOLICITANTE,
+};
 function getMonthPending(item) {
   return Number.isFinite(item.pending)
     ? Math.max(0, item.pending)
@@ -354,15 +360,10 @@ export default function EvolucaoMensalChart({
                       aria-label={`Gráfico de linhas da evolução mensal dos chamados em ${yearLabel}. Linha azul representa chamados abertos, linha verde representa chamados resolvidos e linha laranja representa chamados pendentes.${futureStartX === null ? '' : ' A área sombreada identifica meses sem dados.'}`}
                     >
                       <defs>
-                        <linearGradient id={`${chartId}-opened-line`} x1="0" x2="1">
-                          <stop offset="0%" stopColor="#78a7ff"/><stop offset="100%" stopColor="#2563eb"/>
-                        </linearGradient>
-                        <linearGradient id={`${chartId}-resolved-line`} x1="0" x2="1">
-                          <stop offset="0%" stopColor="#4ade80"/><stop offset="100%" stopColor="#15803d"/>
-                        </linearGradient>
-                        <linearGradient id={`${chartId}-pending-line`} x1="0" x2="1">
-                          <stop offset="0%" stopColor="#fbbf24"/><stop offset="100%" stopColor="#b45309"/>
-                        </linearGradient>
+                        {SERIES.map(key => <linearGradient key={`${key}-line`} id={`${chartId}-${key}-line`} x1="0" x2="1">
+                          <stop offset="0%" stopColor={SERIES_VISUAL[key].cor} stopOpacity=".85"/>
+                          <stop offset="100%" stopColor={SERIES_VISUAL[key].cor}/>
+                        </linearGradient>)}
                         {SERIES.map(key => <linearGradient
                           key={key}
                           id={`${chartId}-${key}-area`}
@@ -371,8 +372,8 @@ export default function EvolucaoMensalChart({
                           x2="0"
                           y2="1"
                         >
-                          <stop offset="0%" stopColor={key === 'opened' ? '#2563eb' : key === 'resolved' ? '#15803d' : '#f59e0b'} stopOpacity=".14"/>
-                          <stop offset="100%" stopColor={key === 'opened' ? '#2563eb' : key === 'resolved' ? '#15803d' : '#f59e0b'} stopOpacity="0"/>
+                          <stop offset="0%" stopColor={SERIES_VISUAL[key].cor} stopOpacity=".14"/>
+                          <stop offset="100%" stopColor={SERIES_VISUAL[key].cor} stopOpacity="0"/>
                         </linearGradient>)}
                       </defs>
                       {futureStartX !== null && <rect

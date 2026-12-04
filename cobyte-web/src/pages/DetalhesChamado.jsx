@@ -943,7 +943,7 @@ function DetalhesEncerrados({ chamado, aoVoltar, onNovaMensagem, onReabrir, reab
             <div className="history-summary-card">
               <div className="summary-header">
                 <span className="summary-label">COBYTE</span>
-                <span className="summary-progress">{statusExibido === "Cancelado" ? "Cancelado" : "Encerrado"}</span>
+                <ChamadoBadge valor={statusExibido} />
               </div>
 
               <div className="summary-grid">

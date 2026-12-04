@@ -340,7 +340,7 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #3478f6;
+  background: var(--status-aberto);
 }
 
 .trend-panel {
@@ -446,7 +446,7 @@
 }
 
 .trend-point-opened {
-  fill: #3478f6;
+  fill: var(--status-aberto);
   stroke: white;
   stroke-width: 1.5;
 }
@@ -478,7 +478,7 @@
 }
 
 .opened-value {
-  color: #3478f6;
+  color: var(--status-aberto-texto);
 }
 
 .resolved-value {
@@ -685,7 +685,7 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #3478f6;
+  background: var(--status-aberto);
 }
 
 .legend span:nth-child(2) i {
@@ -766,7 +766,7 @@
 }
 
 .trend-line-opened {
-  stroke: #3478f6;
+  stroke: var(--status-aberto);
   stroke-width: 2.5;
 }
 
@@ -777,13 +777,13 @@
 }
 
 .trend-point-opened {
-  fill: #3478f6;
+  fill: var(--status-aberto);
   stroke: white;
   stroke-width: 2;
 }
 
 .trend-point-resolved {
-  fill: #17a673;
+  fill: var(--status-resolvido);
   stroke: white;
   stroke-width: 2;
 }
@@ -803,11 +803,15 @@
 }
 
 .opened-value {
-  color: #3478f6;
+  color: var(--status-aberto-texto);
 }
 
 .resolved-value {
-  color: #17a673;
+  color: var(--status-resolvido-texto);
+}
+
+.pending-value {
+  color: var(--status-aguardando-solicitante-texto);
 }
 
 .month-axis {
@@ -828,7 +832,7 @@
 }
 
 .trend-legend span:last-child i {
-  background: #17a673;
+  background: var(--status-resolvido);
 }
 
 @media (max-width: 1050px) {
@@ -1093,7 +1097,7 @@
 }
 
 .trend-point-pending {
-  fill: #b45309;
+  fill: var(--status-aguardando-solicitante);
   stroke: white;
   stroke-width: 1.5;
 }
@@ -1198,11 +1202,11 @@
 }
 
 .trend-legend-toggle .trend-legend-resolved {
-  background: #17a673;
+  background: var(--status-resolvido);
 }
 
 .trend-legend-toggle .trend-legend-pending {
-  background: #b45309;
+  background: var(--status-aguardando-solicitante);
 }
 
 .trend-legend-toggle.is-hidden {
@@ -1301,15 +1305,15 @@
 }
 
 .trend-panel .trend-summary-opened i {
-  background: #3478f6;
+  background: var(--status-aberto);
 }
 
 .trend-panel .trend-summary-resolved i {
-  background: #17a673;
+  background: var(--status-resolvido);
 }
 
 .trend-panel .trend-summary-pending i {
-  background: #b45309;
+  background: var(--status-aguardando-solicitante);
 }
 
 .trend-panel .trend-annual-summary strong {
@@ -1413,7 +1417,7 @@
 }
 
 .report-highlight-resolved>strong {
-  color: #148f66;
+  color: var(--status-resolvido-texto);
 }
 
 .report-highlight>small {

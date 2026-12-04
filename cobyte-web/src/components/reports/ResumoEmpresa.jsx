@@ -14,9 +14,9 @@ export default function ResumoEmpresa({ tickets, usuario }) {
   const aguardando = tickets.filter(t => t.status === 'Aguardando solicitante');
   const indicadores = [
     { nome: 'Total de chamados', quantidade: tickets.length, Icone: Ticket, tom: 'azul' },
-    { nome: 'Em aberto e atendimento', quantidade: tickets.filter(t => !['Resolvido', 'Fechado', 'Cancelado'].includes(t.status)).length, Icone: Wrench, tom: 'laranja' },
+    { nome: 'Em aberto e atendimento', quantidade: tickets.filter(t => !['Resolvido', 'Fechado', 'Cancelado'].includes(t.status)).length, Icone: Wrench, tom: 'ciano' },
     { nome: 'Resolvidos e fechados', quantidade: tickets.filter(t => ['Resolvido', 'Fechado'].includes(t.status)).length, Icone: CircleCheck, tom: 'verde' },
-    { nome: 'Aguardando solicitante', quantidade: aguardando.length, Icone: MessageCircleQuestion, tom: 'roxo' },
+    { nome: 'Aguardando solicitante', quantidade: aguardando.length, Icone: MessageCircleQuestion, tom: 'ambar' },
   ];
   const grupos = campo => Object.entries(tickets.reduce((acc,t) => { const k=t[campo] || 'Não informado'; acc[k]=(acc[k] || 0)+1; return acc; },{})).map(([nome,quantidade]) => ({ nome,quantidade }));
   const meses=Array.from({length:6},(_,i)=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-5+i);return {nome:d.toLocaleDateString('pt-BR',{month:'short',year:'numeric'}),quantidade:tickets.filter(t=>{const x=new Date(t.createdAt);return x.getMonth()===d.getMonth()&&x.getFullYear()===d.getFullYear();}).length};});
