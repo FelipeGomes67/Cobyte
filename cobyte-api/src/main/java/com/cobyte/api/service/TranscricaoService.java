@@ -29,7 +29,8 @@ public class TranscricaoService {
     public TranscricaoService(@Value("${cobyte.stt.url}") String url,
                               @Value("${cobyte.stt.timeout-segundos:120}") int timeout,
                               @Value("${cobyte.uploads.tamanho-maximo-bytes:10485760}") long maxBytes,
-                              @Value("${STT_INTERNAL_API_KEY:}") String chaveInterna) {
+                              @Value("${STT_INTERNAL_API_KEY:}") String chaveInterna,
+                              @Value("${DEV_TUNNEL_TOKEN:}") String tunnelToken) {
         if (timeout <= 0 || maxBytes <= 0 || maxBytes >= Integer.MAX_VALUE) {
             throw new IllegalArgumentException("Limites STT inválidos");
         }
@@ -44,8 +45,13 @@ public class TranscricaoService {
         factory.setReadTimeout(Duration.ofSeconds(timeout));
         if (chaveInterna.isBlank() && !Set.of("localhost", "127.0.0.1", "::1", "[::1]").contains(java.net.URI.create(url).getHost()))
             throw new IllegalArgumentException("STT remoto exige chave interna");
-        this.client = autenticar(RestClient.builder().baseUrl(url).requestFactory(factory), chaveInterna).build();
+        this.client = autenticar(RestClient.builder().baseUrl(url).requestFactory(factory)
+                .requestInterceptor(com.cobyte.api.config.DevTunnelAutenticacao.interceptor(java.net.URI.create(url), tunnelToken)), chaveInterna).build();
         this.maxBytes = maxBytes;
+    }
+
+    public TranscricaoService(String url, int timeout, long maxBytes, String chaveInterna) {
+        this(url, timeout, maxBytes, chaveInterna, "");
     }
 
     TranscricaoService(RestClient client, long maxBytes) {
