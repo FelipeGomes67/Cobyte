@@ -1,3 +1,4 @@
+import { useToast } from '../hooks/useToast';
 import SkeletonLoading from '../components/common/SkeletonLoading';
 import { obterMeusChamados } from "../services/ticketService";
 import { Link } from "react-router-dom";
@@ -12,6 +13,7 @@ import {
 } from "../services/perfilService";
 
 export default function ProfilePage() {
+  const notificar = useToast();
   const { usuario: user, atualizarUsuario } = useAutenticacao();
   const [foto, setFoto] = useState(null);
   const [preparandoFoto, setPreparandoFoto] = useState(false);
@@ -164,6 +166,7 @@ export default function ProfilePage() {
       };
 
       let perfilAtualizado = await atualizarPerfil(payload);
+      if (String(perfilAtualizado.id) !== String(user.id)) throw new Error('A API retornou um perfil diferente da conta atual.');
       if (foto) {
         perfilAtualizado = await enviarFoto(foto);
         setFoto(null);
@@ -184,10 +187,8 @@ export default function ProfilePage() {
         atualizarUsuario(perfilAtualizado);
       }
 
-      setFeedback({
-        tipo: "success",
-        mensagem: "Alterações salvas com sucesso!",
-      });
+      setFeedback({ tipo: "", mensagem: "" });
+      notificar({ tipo: 'sucesso', titulo: 'Perfil atualizado', mensagem: 'Seus dados foram salvos com sucesso.' });
     } catch (err) {
       const msg =
         err.response?.data?.message ||

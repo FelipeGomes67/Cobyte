@@ -1,3 +1,4 @@
+import { useToast } from '../hooks/useToast';
 import { useAutenticacao } from "../hooks/useAuth";
 import PreferenciasNotificacao from "../components/layout/PreferenciasNotificacao";
 import { alterarSenha } from "../services/perfilService";
@@ -6,6 +7,7 @@ import { useSearchParams } from "react-router-dom";
 import { Eye, EyeOff, Save } from "lucide-react";
 
 export default function SettingsPage() {
+  const notificar = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const { usuario } = useAutenticacao();
   const global = usuario?.perfil === "SUPER_ADMIN";
@@ -51,6 +53,7 @@ export default function SettingsPage() {
 
   async function changePassword(event) {
     event.preventDefault();
+    if (working) return;
     const elemento = event.currentTarget;
     const form = new FormData(elemento);
     if (String(form.get("newPassword") || "").length < 8) {
@@ -71,9 +74,8 @@ export default function SettingsPage() {
       );
       elemento.reset();
       setShowPassword(false);
-      setMessage(
-        "Senha alterada com sucesso. Utilize a nova senha no próximo login.",
-      );
+      setMessage("");
+      notificar({ tipo: 'sucesso', titulo: 'Senha alterada', mensagem: 'Utilize a nova senha no próximo login.' });
       setMessageType("success");
     } catch (erro) {
       setMessage(
