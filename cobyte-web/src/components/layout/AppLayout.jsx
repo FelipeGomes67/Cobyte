@@ -27,7 +27,7 @@ const pageNames = {
   '/chamados': 'Chamados',
   '/meus-chamados': 'Meus Chamados',
   '/chamados-empresa': 'Todos os chamados',
-  '/historico': 'Histórico de Chamados',
+  '/historico': 'Chamados finalizados',
   '/relatorios': 'Relatórios',
   '/configuracoes': 'Configurações',
   '/usuarios-pendentes': 'Usuários pendentes',

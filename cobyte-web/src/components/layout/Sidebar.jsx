@@ -81,7 +81,7 @@ export default function Sidebar({ sidebarRef, mobile, inert, open, onNavigate, u
           active: currentPath === '/meus-chamados',
         },
         {
-          label: 'Histórico de Chamados',
+          label: 'Chamados finalizados',
           to: '/historico',
           Icon: History,
           active: currentPath === '/historico',
@@ -133,7 +133,7 @@ export default function Sidebar({ sidebarRef, mobile, inert, open, onNavigate, u
           currentPath !== '/novo-chamado',
       },
       {
-        label: 'Histórico de Chamados',
+        label: 'Chamados finalizados',
         to: '/historico',
         Icon: History,
         active: currentPath === '/historico',

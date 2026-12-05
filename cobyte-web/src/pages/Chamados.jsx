@@ -38,7 +38,7 @@ export function TicketsPage({ mode }) {
   const tickets = chamadosApi;
   const title =
     mode === "history"
-      ? "Histórico de chamados"
+      ? "Chamados finalizados"
       : mode === "mine" || !ehSuporte
         ? "Meus chamados"
         : "Todos os chamados";
@@ -55,7 +55,7 @@ export function TicketsPage({ mode }) {
     <>
       <Heading
         title={title}
-        description="Acompanhe solicitações e atualizações da equipe de suporte."
+        description={mode === "history" ? "Consulte os chamados resolvidos, fechados e cancelados." : "Acompanhe solicitações e atualizações da equipe de suporte."}
         action={createButton}
       />
 
@@ -75,7 +75,7 @@ export function TicketsPage({ mode }) {
           }
           porPrioridade={mode === "mine"}
           historico={mode === "history"}
-          titulo={mode === "history" ? "Histórico de chamados" : "Solicitações"}
+          titulo={mode === "history" ? "Chamados finalizados" : "Solicitações"}
           tickets={tickets}
           query={query}
           onSearch={setQuery}
