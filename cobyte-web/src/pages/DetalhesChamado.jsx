@@ -6,6 +6,7 @@ import PreviaAnexo from '../components/ticket/PreviaAnexo';
 import ModalResolucao from '../components/ticket/ModalResolucao';
 import SecaoResolucoes from '../components/ticket/SecaoResolucoes';
 import { useState, useEffect, useRef } from 'react';
+import { acompanharConversa, mesclarAtualizacaoConversa } from '../utils/atualizacaoConversa';
 import { criarControleDetalheChamado } from '../utils/controleDetalheChamado';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -24,7 +25,7 @@ import { useAutenticacao } from '../hooks/useAuth';
 import { EVENTO_NOTIFICACOES } from '../services/notificacaoService';
 import {
   obterChamadoPorId,
-  obterResumoChamado,
+  obterAtualizacaoConversa,
   baixarArquivoAnexo,
   enviarMensagem,
   marcarMensagensLidas,
@@ -1006,6 +1007,7 @@ export default function DetalhesChamado() {
   const [reabrindo, setReabrindo] = useState(false);
   const [tentativa, setTentativa] = useState(0);
   const atualizacoes = useRef(null);
+  const atualizadorConversa = useRef(null);
   const chave = [codigo, usuario?.id, usuario?.perfil, usuario?.empresaId].join(':');
 
   useEffect(() => {
@@ -1042,36 +1044,38 @@ export default function DetalhesChamado() {
   }, [codigo, tentativa, chave]);
 
   useEffect(() => {
-    if (!['PENDENTE', 'PROCESSANDO'].includes(chamado?.triagemStatus)) return;
-    let ativo = true, timer, consultando = false;
-    async function consultar() {
-      if (!ativo || consultando) return;
-      consultando = true;
-      if (!document.hidden) {
-        const controle = atualizacoes.current;
-        if (controle?.ativo && controle.chave === chave) {
-          const leitura = controle.iniciarLeitura();
-          try {
-            const dados = await obterResumoChamado(codigo, { signal: leitura.signal });
-            if (ativo && leitura.vigente()) {
-              if (!['PENDENTE', 'PROCESSANDO'].includes(dados.triagemStatus)) window.dispatchEvent(new Event(EVENTO_NOTIFICACOES));
-              setError(null); setChamado(anterior => ({ ...anterior, ...dados,
-              anexos: anterior?.anexos || [], historico: anterior?.historico || [], historicoMensagens: anterior?.historicoMensagens || [] })); }
-          } catch (erro) {
-            if (ativo && leitura.vigente()) setError(erro.message || 'Não foi possível atualizar a triagem. Tentaremos novamente.');
-          }
+    if (!chamado?.id) return;
+    const controle = atualizacoes.current;
+    if (!controle?.ativo || controle.chave !== chave) return;
+    let triagemAnterior = chamado.triagemStatus;
+    const acompanhamento = acompanharConversa({
+      controle,
+      consultar: signal => obterAtualizacaoConversa(codigo, { signal }),
+      visivel: () => !document.hidden,
+      aoReceber: dados => {
+        if (['PENDENTE', 'PROCESSANDO'].includes(triagemAnterior)
+            && !['PENDENTE', 'PROCESSANDO'].includes(dados.triagemStatus)) {
+          window.dispatchEvent(new Event(EVENTO_NOTIFICACOES));
         }
-      }
-      consultando = false;
-      if (ativo) timer = setTimeout(consultar, 3000);
-    }
-    function voltarAba() { if (!document.hidden) { clearTimeout(timer); void consultar(); } }
-    timer = setTimeout(consultar, 1500);
+        triagemAnterior = dados.triagemStatus;
+        setError(null);
+        setChamado(anterior => mesclarAtualizacaoConversa(anterior, dados));
+      },
+      aoFalhar: () => setError('Não foi possível atualizar a conversa. Tentaremos novamente automaticamente.'),
+    });
+    atualizadorConversa.current = acompanhamento;
+    const voltarAba = () => { if (!document.hidden) void acompanhamento.atualizar(); };
     document.addEventListener('visibilitychange', voltarAba);
+    window.addEventListener('focus', voltarAba);
     window.addEventListener('online', voltarAba);
-    return () => { ativo = false; clearTimeout(timer);
-      document.removeEventListener('visibilitychange', voltarAba); window.removeEventListener('online', voltarAba); };
-  }, [codigo, chave, chamado?.triagemStatus]);
+    return () => {
+      acompanhamento.encerrar();
+      if (atualizadorConversa.current === acompanhamento) atualizadorConversa.current = null;
+      document.removeEventListener('visibilitychange', voltarAba);
+      window.removeEventListener('focus', voltarAba);
+      window.removeEventListener('online', voltarAba);
+    };
+  }, [codigo, chave, chamado?.id, chamado?.triagemStatus, tentativa]);
 
   const origem = caminho.split('/')[1];
   const destino = usuario?.perfil === 'ADMIN' ? '/admin/chamados'
@@ -1089,6 +1093,7 @@ export default function DetalhesChamado() {
   const handleNovaMensagem = (novaMsg) => {
     const controle = atualizacoes.current;
     if (!controle?.ativo || controle.chave !== chave) return;
+    controle.invalidar();
     setChamado(prev => {
       if (!prev) return prev;
       const historicoAtual = Array.isArray(prev.historico) ? prev.historico
@@ -1100,21 +1105,8 @@ export default function DetalhesChamado() {
         historicoMensagens: novoHistorico,
       };
     });
-    // A resposta do cliente pode retomar o status e o prazo no servidor.
-    const leitura = controle.iniciarLeitura();
-    obterChamadoPorId(codigo, { signal: leitura.signal })
-      .then(atualizado => {
-        if (!leitura.vigente()) return;
-        setChamado(anterior => anterior ? {
-          ...anterior,
-          ...atualizado,
-          historico: anterior.historico,
-          historicoMensagens: anterior.historicoMensagens,
-        } : atualizado);
-      })
-      .catch(() => {
-        if (leitura.vigente()) setError('Mensagem enviada. Atualize a tela para consultar o status e o SLA.');
-      });
+    // Reconsulta conversa, status e SLA sem desmontar o formulário ou baixar anexos.
+    void atualizadorConversa.current?.atualizar();
   };
 
   const aplicarAlteracao = (atualizado) => {
@@ -1162,7 +1154,7 @@ export default function DetalhesChamado() {
         <EstadoConteudo tipo="carregando" variante="detalhes" mensagem="Carregando chamado..." />
       ) : chamadoVisivel ? (
         <DetalhesEmAtendimento
-          key={`${chamadoVisivel.id}-${chamadoVisivel.status}`}
+          key={chamadoVisivel.id}
           chamado={chamadoVisivel}
           aoVoltar={voltar}
           ehSuporte={ehSuporte}

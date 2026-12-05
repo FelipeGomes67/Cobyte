@@ -1,3 +1,4 @@
+import { carregarAtualizacaoConversa } from '../utils/atualizacaoConversa.js';
 import api, { obterToken } from './api.js';
 import { prepararArquivoAudio } from './sttService.js';
 import { validarResolucao, validarPaginaResolucoes } from '../utils/evidenciasResolucao';
@@ -427,6 +428,11 @@ export async function obterResumoChamado(id, { signal } = {}) {
   const { data } = await api.get('/chamados/' + encodeURIComponent(id), { signal });
   if (String(data?.id) !== String(id)) throw new Error('Resposta do chamado inválida.');
   return mapearDetalheChamadoApi(data);
+}
+
+/** Atualiza conversa e dados operacionais sem recarregar evidências. */
+export async function obterAtualizacaoConversa(id, { signal } = {}) {
+  return mapearDetalheChamadoApi(await carregarAtualizacaoConversa(api, id, { signal }));
 }
 
 export async function obterChamadoPorId(id, { signal } = {}) {
