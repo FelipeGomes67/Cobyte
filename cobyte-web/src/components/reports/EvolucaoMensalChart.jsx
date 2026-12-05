@@ -357,7 +357,7 @@ export default function EvolucaoMensalChart({
                       viewBox={`0 0 ${chartWidth} ${chartHeight}`}
                       preserveAspectRatio="none"
                       role="img"
-                      aria-label={`Gráfico de linhas da evolução mensal dos chamados em ${yearLabel}. Linha azul representa chamados abertos, linha verde representa chamados resolvidos e linha laranja representa chamados pendentes.${futureStartX === null ? '' : ' A área sombreada identifica meses sem dados.'}`}
+                      aria-label={`Gráfico de linhas da evolução mensal dos chamados em ${yearLabel}. Linha azul representa chamados abertos, linha verde representa chamados resolvidos e linha ciano representa chamados pendentes.${futureStartX === null ? '' : ' A área sombreada identifica meses sem dados.'}`}
                     >
                       <defs>
                         {SERIES.map(key => <linearGradient key={`${key}-line`} id={`${chartId}-${key}-line`} x1="0" x2="1">
