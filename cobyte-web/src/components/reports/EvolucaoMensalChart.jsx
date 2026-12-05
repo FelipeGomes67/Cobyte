@@ -5,24 +5,24 @@ import ChartSummary from './ChartSummary';
 import ChartTooltip from './ChartTooltip';
 import useChartSize from '../../hooks/useChartSize';
 import useHorizontalScroll from '../../hooks/useHorizontalScroll';
-import { getPendingCount } from '../../utils/reportMetrics';
+import { getMonthlyTotals } from '../../utils/reportMetrics';
 import { STATUS_VISUAL } from '../../utils/chamadoVisual';
 import { createAreaPath, createMonotonePath, formatChartNumber, getNiceScale } from '../../utils/chartUtils';
 
 const CHART_HEIGHT = 280;
 const DEFAULT_CHART_WIDTH = 1100;
 const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-const SERIES = ['opened', 'resolved', 'pending'];
+const SERIES = ['opened', 'resolved', 'pending', 'canceled'];
 const SERIES_VISUAL = {
   opened: STATUS_VISUAL.ABERTO,
   resolved: STATUS_VISUAL.RESOLVIDO,
   pending: STATUS_VISUAL.AGUARDANDO_SOLICITANTE,
+  canceled: STATUS_VISUAL.CANCELADO,
 };
 function getMonthPending(item) {
-  return Number.isFinite(item.pending)
-    ? Math.max(0, item.pending)
-    : getPendingCount(item.opened, item.resolved);
+  return Number.isFinite(item.pending) ? Math.max(0, item.pending) : null;
 }
+const pendingLabel = value => value == null ? 'Sem histórico suficiente' : formatChartNumber(value);
 
 function getTooltipPosition(point, viewportWidth, chartHeight, scrollLeft) {
   const width = Math.min(220, Math.max(160, viewportWidth - 16));
@@ -51,6 +51,9 @@ function ChartMarker({ series, point, selected }) {
   const size = selected ? 6 : 5;
   if (series === 'opened') {
     return <circle cx={point.x} cy={point.y} r={size} className="trend-point-opened"/>;
+  }
+  if (series === 'canceled') {
+    return <rect x={point.x - size} y={point.y - size} width={size * 2} height={size * 2} className="trend-point-canceled" />;
   }
   if (series === 'resolved') {
     return <polygon
@@ -82,7 +85,7 @@ export default function EvolucaoMensalChart({
   const yearLabel = String(selectedYear ?? safeTrend[0]?.year ?? '');
   const [activeIndex, setActiveIndex] = useState(null);
   const [pinnedIndex, setPinnedIndex] = useState(null);
-  const [visible, setVisible] = useState({ opened: true, resolved: true, pending: true });
+  const [visible, setVisible] = useState({ opened: true, resolved: true, pending: true, canceled: true });
   const { ref: plotRef, width: plotWidth, height: plotHeight, measure } = useChartSize();
   const {
     ref: scrollRef,
@@ -111,7 +114,8 @@ export default function EvolucaoMensalChart({
       ? [
         Math.max(0, Number.isFinite(item.opened) ? item.opened : 0),
         Math.max(0, Number.isFinite(item.resolved) ? item.resolved : 0),
-        getMonthPending(item),
+        getMonthPending(item) ?? 0,
+        Math.max(0, item.canceled || 0),
       ]
       : null
   )), [safeTrend]);
@@ -140,11 +144,7 @@ export default function EvolucaoMensalChart({
     return () => cancelAnimationFrame(frameId);
   }, [targetValues]);
 
-  const totals = useMemo(() => availableMonths.reduce((result, item) => ({
-    opened: result.opened + (Number.isFinite(item.opened) ? item.opened : 0),
-    resolved: result.resolved + (Number.isFinite(item.resolved) ? item.resolved : 0),
-    pending: result.pending + getMonthPending(item),
-  }), { opened: 0, resolved: 0, pending: 0 }), [availableMonths]);
+  const totals = useMemo(() => getMonthlyTotals(availableMonths), [availableMonths]);
 
   const peak = availableMonths.reduce((maximum, item) => SERIES.reduce((seriesMaximum, key) => (
     visible[key] ? Math.max(seriesMaximum, Number.isFinite(item[key]) ? item[key] : key === 'pending' ? getMonthPending(item) : 0) : seriesMaximum
@@ -166,19 +166,20 @@ export default function EvolucaoMensalChart({
 
   const pointData = safeTrend.map((item, index) => {
     if (!item.available) return null;
-    const values = animatedValues[index] || [0, 0, 0];
+    const values = animatedValues[index] || [0, 0, 0, 0];
     const zeroOverlap = values.every(value => value === 0);
-    const visualOffsets = zeroOverlap ? [1.5, 0, -1.5] : [0, 0, 0];
+    const visualOffsets = zeroOverlap ? [1.5, 0, -1.5, 0] : [0, 0, 0, 0];
     return {
       item,
       index,
       values,
-      actual: targetValues[index] || [0, 0, 0],
+      actual: targetValues[index] || [0, 0, 0, 0],
       zeroOverlap,
       points: {
         opened: pointAt(values[0], index, visualOffsets[0]),
         resolved: pointAt(values[1], index, visualOffsets[1]),
         pending: pointAt(values[2], index, visualOffsets[2]),
+        canceled: pointAt(values[3], index, visualOffsets[3]),
       },
     };
   });
@@ -200,12 +201,17 @@ export default function EvolucaoMensalChart({
   const futureStartX = lastAvailableIndex >= 0 && lastAvailableIndex < safeTrend.length - 1
     ? plotLeft + ((lastAvailableIndex + 1) / safeTrend.length) * plotWidthUnits
     : null;
-  const seriesPoints = Object.fromEntries(SERIES.map(key => [
-    key,
-    pointData.flatMap(point => point ? [point.points[key]] : []),
-  ]));
-  const seriesPaths = Object.fromEntries(SERIES.map(key => [key, createMonotonePath(seriesPoints[key])]));
-  const seriesAreas = Object.fromEntries(SERIES.map(key => [key, createAreaPath(seriesPoints[key], chartBottom)]));
+  const seriesRuns = key => {
+    const runs = [[]];
+    for (const point of pointData) {
+      if (point && (key !== 'pending' || Number.isFinite(point.item.pending))) runs.at(-1).push(point.points[key]);
+      else if (runs.at(-1).length) runs.push([]);
+    }
+    return runs.filter(run => run.length);
+  };
+  const seriesPaths = Object.fromEntries(SERIES.map(key => [key, seriesRuns(key).map(run => createMonotonePath(run)).join(' ')]));
+  const seriesAreas = Object.fromEntries(SERIES.map(key => [key, seriesRuns(key).map(run => createAreaPath(run, chartBottom)).join(' ')]));
+
   const hasVisibleSeries = SERIES.some(key => visible[key]);
 
   const handleYearChange = event => {
@@ -357,7 +363,7 @@ export default function EvolucaoMensalChart({
                       viewBox={`0 0 ${chartWidth} ${chartHeight}`}
                       preserveAspectRatio="none"
                       role="img"
-                      aria-label={`Gráfico de linhas da evolução mensal dos chamados em ${yearLabel}. Linha azul representa chamados abertos, linha verde representa chamados resolvidos e linha ciano representa chamados pendentes.${futureStartX === null ? '' : ' A área sombreada identifica meses sem dados.'}`}
+                      aria-label={`Gráfico de linhas da evolução mensal dos chamados em ${yearLabel}. Linha azul representa chamados abertos, linha verde representa chamados resolvidos, linha ciano representa pendentes ao fim do mês e linha vermelha representa cancelados no mês.${futureStartX === null ? '' : ' A área sombreada identifica meses sem dados.'}`}
                     >
                       <defs>
                         {SERIES.map(key => <linearGradient key={`${key}-line`} id={`${chartId}-${key}-line`} x1="0" x2="1">
@@ -434,7 +440,7 @@ export default function EvolucaoMensalChart({
                             r={selectedIndex === index ? 6 : 5}
                             className={`trend-point-zero ${selectedIndex === index ? 'is-selected' : ''}`}
                           />
-                          : SERIES.map(key => visible[key] && <ChartMarker
+                          : SERIES.map(key => visible[key] && (key !== 'pending' || Number.isFinite(point.item.pending)) && <ChartMarker
                             key={`${key}-${point.item.month}`}
                             series={key}
                             point={point.points[key]}
@@ -455,7 +461,7 @@ export default function EvolucaoMensalChart({
                         className="trend-hit-target"
                         style={{ left: `${(index / safeTrend.length) * 100}%`, width: `${100 / safeTrend.length}%` }}
                         type="button"
-                        aria-label={`${item.month} ${item.year}: ${formatChartNumber(Number.isFinite(item.opened) ? item.opened : 0)} abertos, ${formatChartNumber(Number.isFinite(item.resolved) ? item.resolved : 0)} resolvidos e ${formatChartNumber(getMonthPending(item))} pendentes. Ative para fixar os detalhes.`}
+                        aria-label={`${item.month} ${item.year}: ${formatChartNumber(Number.isFinite(item.opened) ? item.opened : 0)} criados no mês, ${formatChartNumber(Number.isFinite(item.resolved) ? item.resolved : 0)} resolvidos e ${pendingLabel(getMonthPending(item))} pendentes ao fim do mês; ${formatChartNumber(item.canceled || 0)} cancelados no mês. Ative para fixar os detalhes.`}
                         aria-pressed={pinnedIndex === index}
                         onPointerEnter={event => {
                           if (event.pointerType !== 'touch' && !pointerStart.current && !suppressClick.current) {
@@ -484,7 +490,8 @@ export default function EvolucaoMensalChart({
                       year={selectedMonth.year}
                       opened={selectedPoint.actual[0]}
                       resolved={selectedPoint.actual[1]}
-                      pending={selectedPoint.actual[2]}
+                      pending={selectedMonth.pending}
+                      canceled={selectedPoint.actual[3]}
                       {...tooltipPosition}
                     />}
                     {!hasVisibleSeries && <div className="trend-series-empty">
@@ -509,15 +516,16 @@ export default function EvolucaoMensalChart({
           visible={visible}
           onToggle={toggleSeries}
         />
-        <p className="trend-footnote">* Pendentes = chamados criados no mês menos resolvidos no mesmo mês, limitado a zero.</p>
+        <p className="trend-footnote">Criados, resolvidos e cancelados são contagens de chamados no mês. Pendentes são os chamados ainda ativos ao fim do mês, incluindo aberturas anteriores e reaberturas. No mês atual, o saldo é até agora. Os filtros de abertura e técnico também se aplicam a este gráfico; registros antigos sem histórico suficiente aparecem sem saldo.</p>
         <table className="sr-only">
           <caption>Evolução mensal dos chamados em {yearLabel}</caption>
-          <thead><tr><th scope="col">Mês</th><th scope="col">Abertos</th><th scope="col">Resolvidos</th><th scope="col">Pendentes</th></tr></thead>
+          <thead><tr><th scope="col">Mês</th><th scope="col">Criados no mês</th><th scope="col">Resolvidos no mês</th><th scope="col">Pendentes ao fim do mês</th><th scope="col">Cancelados no mês</th></tr></thead>
           <tbody>{safeTrend.map((item, index) => <tr key={`accessible-${item.month}-${index}`}>
             <th scope="row">{item.month ? `${item.month} ${item.year}` : MONTHS[index]}</th>
             <td>{item.available ? formatChartNumber(Number.isFinite(item.opened) ? item.opened : 0) : 'Sem dados'}</td>
             <td>{item.available ? formatChartNumber(Number.isFinite(item.resolved) ? item.resolved : 0) : 'Sem dados'}</td>
-            <td>{item.available ? formatChartNumber(getMonthPending(item)) : 'Sem dados'}</td>
+            <td>{item.available ? pendingLabel(getMonthPending(item)) : 'Sem dados'}</td>
+            <td>{item.available ? formatChartNumber(item.canceled || 0) : 'Sem dados'}</td>
           </tr>)}</tbody>
         </table>
       </>}

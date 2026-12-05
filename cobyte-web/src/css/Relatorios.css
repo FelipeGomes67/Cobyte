@@ -1440,3 +1440,9 @@
 .relatorio-exportacao button { font-size: 15px; min-height: 44px; }
 .relatorio-exportacao > span { color: #526176; font-size: 13px; line-height: 1.6; }
 @media (max-width: 480px) { .relatorio-exportacao button { flex: 1 1 140px; } }
+
+/* Cancelamentos são independentes das resoluções na evolução mensal. */
+.trend-legend-canceled, .trend-summary-canceled i { background: var(--status-cancelado); }
+.trend-point-canceled { fill: var(--status-cancelado); stroke: white; stroke-width: 1.5; }
+.canceled-value { color: var(--status-cancelado-texto); }
+.trend-line-canceled { stroke-dasharray: 7 4; }

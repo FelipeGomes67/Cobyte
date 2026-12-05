@@ -165,6 +165,7 @@ export function mapearChamadoApi(c) {
     avaliadoEm: c.avaliadoEm ?? null,
     motivoCancelamento: c.motivoCancelamento || null,
     canceladoEm: c.canceladoEm || null,
+    historicoStatus: Array.isArray(c.historicoStatus) ? c.historicoStatus : [],
     canceladoPorNome: c.canceladoPorNome || null,
     canceladoPorId: c.canceladoPorId || null,
     protocolo: c.protocolo || `#${c.id}`,

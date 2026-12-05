@@ -19,6 +19,8 @@ public class ConsultaChamadosController {
         @RequestParam(defaultValue="0") @Min(0) int page, @RequestParam(defaultValue="20") @Min(1) @Max(100) int size) {
         return consulta.listar(UsuarioLogado.id(jwt),visao,filtros,page,size);
     }
+    @io.swagger.v3.oas.annotations.Operation(summary = "Resumo dos chamados para indicadores",
+        description = "Projecao da empresa autorizada, incluindo historicoStatus (anterior, status, alteradoEm) para reconstruir saldos mensais. Sem mensagens, observacoes do historico ou dados de outras empresas.")
     @GetMapping("/resumo-listagem")
     public List<Map<String,Object>> resumo(@AuthenticationPrincipal Jwt jwt,@RequestParam(defaultValue="pessoal") String escopo) {
         return consulta.resumo(UsuarioLogado.id(jwt),escopo);

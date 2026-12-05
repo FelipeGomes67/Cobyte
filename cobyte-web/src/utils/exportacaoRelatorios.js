@@ -33,8 +33,8 @@ export function gerarCsvRelatorio(r) {
     ['Primeira resposta média (min)', r.resumo.firstResponseMinutes ?? 'Sem dados'], ['SLA cumprido (%)', r.resumo.slaPercent ?? 'Sem dados'], [],
     ['Protocolo', 'Título', 'Prioridade', 'Status', 'Categoria', 'Origem', 'Abertura', 'Conclusão', 'Solicitante', 'Técnicos', 'SLA', 'Nota'],
     ...r.chamados.map(t => [t.protocolo,t.titulo,t.prioridade,t.status,t.categoria,t.origem,t.abertura,t.conclusao,t.solicitante,t.tecnicos,t.sla,t.nota]),
-    [], ['Evolução mensal', r.ano], ['Mês', 'Criados', 'Resolvidos', 'Pendentes'],
-    ...r.evolucao.filter(m => m.available).map(m => [m.month,m.opened,m.resolved,m.pending]),
+    [], ['Evolução mensal', r.ano], ['Mês', 'Criados no mês', 'Resolvidos no mês', 'Cancelados no mês', 'Pendentes ao fim do mês'],
+    ...r.evolucao.filter(m => m.available).map(m => [m.month,m.opened,m.resolved,m.canceled,m.pending ?? 'Sem histórico suficiente']),
   ];
   return '\uFEFF' + linhas.map(l => l.map(celula).join(';')).join('\r\n');
 }

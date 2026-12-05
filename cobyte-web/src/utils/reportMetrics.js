@@ -38,12 +38,6 @@ export function average(values) {
   return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
 }
 
-export function getPendingCount(opened, resolved) {
-  const safeOpened = Number.isFinite(opened) ? opened : 0;
-  const safeResolved = Number.isFinite(resolved) ? resolved : 0;
-  return Math.max(0, safeOpened - safeResolved);
-}
-
 // Escala do eixo: começa em zero, usa passos inteiros (1, 2, 5, 10, 20, 50...)
 // e termina em um múltiplo do passo >= maior valor. As barras usam o mesmo axisMax.
 export function getAxisScale(maxValue, targetIntervals = 4) {
@@ -105,7 +99,7 @@ export function getReportYears(now = new Date()) {
 
 function getCalendarParts(value) {
   if (typeof value === 'string') {
-    const dateOnly = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    const dateOnly = value.match(/^(\d{4})-(\d{2})-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)?$/);
     if (dateOnly) return { year: Number(dateOnly[1]), month: Number(dateOnly[2]) - 1 };
   }
 
@@ -122,52 +116,72 @@ function getCalendarParts(value) {
   };
 }
 
+const TERMINAL = new Set(['RESOLVIDO', 'FECHADO', 'CANCELADO']);
+const STATUS = new Set(['ABERTO', 'EM_ANALISE', 'EM_ATENDIMENTO', 'AGUARDANDO_CLIENTE', 'AGUARDANDO_SOLICITANTE', ...TERMINAL]);
+const statusCode = value => normalize(value).replaceAll(' ', '_').toUpperCase();
+const monthKey = value => {
+  if (!value) return null;
+  const p = getCalendarParts(value);
+  return p.year ? p.year * 12 + p.month : null;
+};
+
 export function getMonthlyTrend(tickets, now = new Date(), selectedYear = null) {
-  const currentDate = getCalendarParts(now);
-  const year = selectedYear ?? currentDate.year;
-  const firstMonthKey = year * 12;
-  const lastAvailableMonth = year === currentDate.year ? currentDate.month : 11;
-  const lastMonthKey = firstMonthKey + lastAvailableMonth;
-  const counts = new Map();
-
-  (Array.isArray(tickets) ? tickets : []).forEach(ticket => {
-    const createdAt = ticket.createdAt ? getCalendarParts(ticket.createdAt) : null;
-    if (createdAt?.year) {
-      const monthKey = createdAt.year * 12 + createdAt.month;
-      if (monthKey >= firstMonthKey && monthKey <= lastMonthKey) {
-        const monthCounts = counts.get(monthKey) || { opened: 0, resolved: 0 };
-        monthCounts.opened += 1;
-        counts.set(monthKey, monthCounts);
+  const current = getCalendarParts(now);
+  const currentKey = current.year * 12 + current.month;
+  const year = selectedYear ?? current.year;
+  const snapshots = (Array.isArray(tickets) ? tickets : []).map(t => {
+    const created = monthKey(t.createdAt || t.abertoEm);
+    const status = statusCode(t.statusRaw || t.status);
+    const events = (Array.isArray(t.historicoStatus) ? t.historicoStatus : [])
+      .filter(e => STATUS.has(statusCode(e.status)) && monthKey(e.alteradoEm) != null)
+      .map(e => ({ ...e, status: statusCode(e.status), key: monthKey(e.alteradoEm) }));
+    // Datas legadas complementam transições ausentes; não inventam datas de encerramento.
+    if (TERMINAL.has(status)) {
+      const at = status === 'CANCELADO' ? t.canceladoEm : t.resolvedAt || t.resolvidoEm;
+      const terminal = status === 'CANCELADO' ? 'CANCELADO' : 'RESOLVIDO';
+      if (monthKey(at) != null && !events.some(e => e.status === terminal)) {
+        events.push({ status: terminal, anterior: 'ABERTO', alteradoEm: at, key: monthKey(at) });
       }
     }
-
-    const resolvedAt = ['Resolvido', 'Fechado'].includes(ticket.status) && ticket.resolvedAt
-      ? getCalendarParts(ticket.resolvedAt)
-      : null;
-    if (resolvedAt?.year) {
-      const monthKey = resolvedAt.year * 12 + resolvedAt.month;
-      if (monthKey >= firstMonthKey && monthKey <= lastMonthKey) {
-        const monthCounts = counts.get(monthKey) || { opened: 0, resolved: 0 };
-        monthCounts.resolved += 1;
-        counts.set(monthKey, monthCounts);
-      }
-    }
-  });
+    events.sort((a, b) => String(a.alteradoEm).localeCompare(String(b.alteradoEm)));
+    const first = events[0];
+    const initial = first && STATUS.has(statusCode(first.anterior)) ? statusCode(first.anterior) : 'ABERTO';
+    return { created, status, events, initial,
+      unknownBefore: first ? TERMINAL.has(initial) ? first.key : null
+        : TERMINAL.has(status) ? currentKey : null };
+  }).filter(t => t.created != null);
 
   return Array.from({ length: 12 }, (_, index) => {
-    const available = index <= lastAvailableMonth;
-    const monthCounts = available
-      ? counts.get(firstMonthKey + index) || { opened: 0, resolved: 0 }
-      : { opened: null, resolved: null };
-    const month = new Intl.DateTimeFormat('pt-BR', { month: 'short', timeZone: 'UTC' })
-      .format(new Date(Date.UTC(year, index, 1)))
-      .replace(/\.$/, '');
+    const key = year * 12 + index;
+    const available = key <= currentKey;
+    let opened = 0, resolved = 0, canceled = 0, pending = 0, unknown = false;
+    if (available) for (const t of snapshots) {
+      if (t.created > key) continue;
+      if (t.created === key) opened++;
+      if (t.events.some(e => e.key === key && e.status === 'RESOLVIDO')) resolved++;
+      if (t.events.some(e => e.key === key && e.status === 'CANCELADO')) canceled++;
+      let state = t.initial;
+      for (const e of t.events) if (e.key <= key) state = e.status;
+      if (key === currentKey) state = t.status;
+      if (t.unknownBefore != null && key < t.unknownBefore) unknown = true;
+      else if (!TERMINAL.has(state)) pending++;
+    }
     return {
-      month,
-      year,
-      available,
-      pending: available ? getPendingCount(monthCounts.opened, monthCounts.resolved) : null,
-      ...monthCounts,
+      month: new Intl.DateTimeFormat('pt-BR', { month: 'short', timeZone: 'UTC' })
+        .format(new Date(Date.UTC(year, index, 1))).replace(/\.$/, ''),
+      year, available,
+      opened: available ? opened : null, resolved: available ? resolved : null,
+      canceled: available ? canceled : null, pending: available && !unknown ? pending : null,
     };
   });
+}
+
+export function getMonthlyTotals(trend) {
+  const months = trend.filter(m => m.available);
+  return {
+    opened: months.reduce((n, m) => n + (m.opened || 0), 0),
+    resolved: months.reduce((n, m) => n + (m.resolved || 0), 0),
+    canceled: months.reduce((n, m) => n + (m.canceled || 0), 0),
+    pending: months.at(-1)?.pending ?? null,
+  };
 }

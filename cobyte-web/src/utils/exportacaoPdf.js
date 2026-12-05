@@ -33,7 +33,7 @@ export function gerarPdfRelatorio(r) {
     for (const item of itens.filter(i => i.count)) paragrafo(item.name + ': ' + item.count);
   }
   paragrafo('Evolução mensal - ' + r.ano,12,true);
-  for (const m of r.evolucao.filter(m => m.available)) paragrafo(m.month + ': ' + m.opened + ' criados | ' + m.resolved + ' resolvidos | ' + m.pending + ' pendentes');
+  for (const m of r.evolucao.filter(m => m.available)) paragrafo(m.month + ': ' + m.opened + ' criados | ' + m.resolved + ' resolvidos | ' + m.canceled + ' cancelados | ' + (m.pending ?? 'Sem histórico suficiente') + ' pendentes ao fim do mês');
   paragrafo('Chamados incluídos no relatório',13,true);
   if (!r.chamados.length) paragrafo('Nenhum chamado encontrado com os filtros selecionados.');
   const data = valor => {

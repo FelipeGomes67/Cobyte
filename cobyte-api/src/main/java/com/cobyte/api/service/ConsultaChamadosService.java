@@ -141,7 +141,24 @@ public class ConsultaChamadosService {
         var u=usuario(id); var p=parametros(u);
         String w=" where c.empresa_id=:empresa";
         if (u.getPerfil()==PerfilUsuario.CLIENTE && !escopoConsulta.equals("empresa")) w+=" and c.solicitante_id=:usuario";
-        return linhas(w+" order by c.aberto_em desc,c.id desc",p,false);
+        var resultado=linhas(w+" order by c.aberto_em desc,c.id desc",p,false);
+        var historicos=new HashMap<String,List<Map<String,Object>>>();
+        jdbc.query("""
+            select c.id_publico,h.valor_anterior,h.valor_novo,h.alterado_em
+            from historico h join chamado c on c.id=h.chamado_id
+            """+w+" "+"""
+            and h.valor_novo in ('ABERTO','EM_ANALISE','EM_ATENDIMENTO','AGUARDANDO_CLIENTE',
+              'AGUARDANDO_SOLICITANTE','RESOLVIDO','FECHADO','CANCELADO')
+            order by h.alterado_em,h.id
+            """,p,rs->{
+                Map<String,Object> evento=new LinkedHashMap<>();
+                evento.put("anterior",rs.getString("valor_anterior"));
+                evento.put("status",rs.getString("valor_novo"));
+                evento.put("alteradoEm",rs.getTimestamp("alterado_em").toLocalDateTime());
+                historicos.computeIfAbsent(rs.getObject("id_publico").toString(),k->new ArrayList<>()).add(evento);
+            });
+        resultado.forEach(m->m.put("historicoStatus",historicos.getOrDefault(m.get("id").toString(),List.of())));
+        return resultado;
     }
     private List<Map<String,Object>> linhas(String w,Map<String,Object> p,boolean incluirLeitura) {
         var linhas=jdbc.query("""
