@@ -1351,6 +1351,38 @@ class CobyteApiApplicationTests {
         org.junit.jupiter.api.Assertions.assertTrue(avisos.get(0).getMensagem().contains("não corresponde"));
     }
 
+
+    @Test
+    void resumoIncluiSomenteStatusDaEmpresaSemObservacoesPrivadas() throws Exception {
+        var empresaA=empresa("00000000000601");
+        var cliente=usuario("hist-mensal-cliente",PerfilUsuario.CLIENTE,empresaA);
+        var suporte=usuario("hist-mensal-suporte",PerfilUsuario.SUPORTE,empresaA);
+        var chamadoA=chamado(cliente,empresaA);
+        var outra=empresa("00000000000602");
+        var externo=usuario("hist-mensal-externo",PerfilUsuario.CLIENTE,outra);
+        var chamadoB=chamados.saveAndFlush(Chamado.builder().protocolo("COB-HIST-EXTERNO")
+            .titulo("Outro chamado").descricao("Outro relato").solicitante(externo).empresa(outra).build());
+        for(var c:java.util.List.of(chamadoA,chamadoB)) {
+            entidades.persist(com.cobyte.api.model.entity.HistoricoChamado.builder()
+                .chamado(c).valorAnterior("EM_ATENDIMENTO").valorNovo("RESOLVIDO")
+                .observacao("Observacao privada que nao deve ser exportada")
+                .alteradoEm(java.time.LocalDateTime.of(2026,2,1,10,0)).build());
+            entidades.persist(com.cobyte.api.model.entity.HistoricoChamado.builder()
+                .chamado(c).valorAnterior("RESOLVIDO").valorNovo("EM_ATENDIMENTO")
+                .alteradoEm(java.time.LocalDateTime.of(2026,3,1,10,0)).build());
+        }
+        entidades.persist(com.cobyte.api.model.entity.HistoricoChamado.builder()
+            .chamado(chamadoA).valorAnterior("MEDIA").valorNovo("ALTA")
+            .alteradoEm(java.time.LocalDateTime.of(2026,1,1,10,0)).build());
+        entidades.flush();
+        http.perform(get("/api/chamados/resumo-listagem").header("Authorization",bearer(suporte)))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].historicoStatus.length()").value(2))
+            .andExpect(jsonPath("$[0].historicoStatus[0].status").value("RESOLVIDO"))
+            .andExpect(jsonPath("$[0].historicoStatus[1].anterior").value("RESOLVIDO"))
+            .andExpect(jsonPath("$[0].historicoStatus[0].observacao").doesNotExist());
+    }
+
     private Chamado abrirSemProcessar(Usuario cliente) throws Exception {
         var dados=new MockMultipartFile("chamado","chamado.json","application/json",
             "{\"titulo\":\"Falha técnica\",\"descricao\":\"Não consigo salvar a operação\"}".getBytes(StandardCharsets.UTF_8));
