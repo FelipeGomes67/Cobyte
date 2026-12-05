@@ -17,6 +17,10 @@
   font-size: 14px;
   line-height: 1.45;
 }
+/* O grid já define o espaço até os cards; não somar a margem global do cabeçalho. */
+.dashboard-page > .page-heading {
+  margin: 0;
+}
 .dashboard-page h2 {
   margin: 0;
   color: #111827;
