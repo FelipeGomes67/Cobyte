@@ -552,7 +552,12 @@ export default function DashboardPage() {
 
   return (
     <div className="dashboard-page">
-      <h1 className="dash-sr-only">Dashboard de chamados</h1>
+      <div className="page-heading">
+        <div>
+          <h1>Dashboard da empresa</h1>
+          <p>{usuario?.empresaNome || usuario?.empresa || 'Sua empresa'} · Indicadores de todos os chamados da empresa</p>
+        </div>
+      </div>
       {erro && (
         <p className="dash-notice" role="alert">
           {erro}
