@@ -29,7 +29,7 @@ export default function ResumoEmpresa({ tickets, usuario }) {
       </article>)}</div>
     <div className="empresa-graficos">
       <BarrasResumo titulo="Chamados por status" itens={Object.values(STATUS_VISUAL).map(v=>({...v,quantidade:tickets.filter(t=>t.status===v.nome).length}))}/>
-      <BarrasResumo titulo="Chamados por prioridade" itens={Object.values(PRIORIDADE_VISUAL).map(v=>({...v,quantidade:tickets.filter(t=>t.priority===v.nome).length}))}/>
+      <BarrasResumo titulo="Chamados por prioridade" itens={Object.values(PRIORIDADE_VISUAL).map(v=>({...v,quantidade:tickets.filter(t=>t.priority===v.nome).length})).sort((a, b) => b.quantidade - a.quantidade || a.nome.localeCompare(b.nome, 'pt-BR'))}/>
       <BarrasResumo titulo="Chamados por categoria" itens={grupos('category').sort((a, b) => b.quantidade - a.quantidade || a.nome.localeCompare(b.nome, 'pt-BR'))}/>
       <BarrasResumo titulo="Chamados criados nos últimos 6 meses" itens={meses}/>
     </div>
