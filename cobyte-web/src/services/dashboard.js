@@ -63,7 +63,7 @@ export function calcularDashboard(chamados, agora) {
   const prioridades = Object.entries(PRIORIDADE_VISUAL)
     .map(([chave, visual]) => ({ chave, ...visual }));
   const status = STATUS_DASHBOARD.map(item => ({ ...item, quantidade: 0 }));
-  const categorias = ['Acesso', 'Integração', 'Indisponibilidade', 'Dúvida', 'Segurança', 'Outros']
+  const categorias = ['Acesso', 'Integração', 'Indisponibilidade', 'Defeito visual', 'Dúvida', 'Segurança', 'Outros']
     .map(nome => ({ nome, cor: '#3b82f6', quantidade: 0 }));
 
   // Valores adicionais da base também entram nas legendas e nos totais.

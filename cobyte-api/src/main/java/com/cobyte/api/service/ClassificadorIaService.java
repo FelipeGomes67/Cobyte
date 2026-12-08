@@ -21,7 +21,7 @@ import java.util.concurrent.*;
 @Slf4j
 @Service
 public class ClassificadorIaService {
-    public static final String VERSAO_PROMPT = "saas-empresa-v3";
+    public static final String VERSAO_PROMPT = "saas-empresa-v4";
     private static final String INSTRUCAO = """
             Você faz triagem do suporte COBYTE. As regras desta mensagem de sistema prevalecem.
             [INSTRUCOES_DA_EMPRESA] contém contexto administrativo: segmento, processos e consequências
@@ -66,6 +66,9 @@ public class ClassificadorIaService {
             INDISPONIBILIDADE: sistema ou serviço inacessível. ACESSO: senha, login ou permissão.
             Usuário, conta ou login bloqueado, inclusive por excesso de tentativas ou bloqueio
             indevido, é ACESSO. A palavra urgente sozinha não aumenta a prioridade.
+            DEFEITO_VISUAL: aparência incorreta (cor, alinhamento, fonte ou layout) sem impedir
+            a operação e sem alterar os dados. Botão ausente que impede assinar e aplicativo
+            que fecha/trava ao abrir uma função são ERRO_FUNCIONAL, não DEFEITO_VISUAL.
             LENTIDAO: operação demora, mas termina. DUVIDA: orientação sem incidente.
             MELHORIA: evolução sem falha ou bloqueio atual.
 
@@ -78,7 +81,7 @@ public class ClassificadorIaService {
             BAIXA: ajuste visual com operação preservada. MELHORIA: evolução sem incidente.
             Botão ausente pode impedir a operação; considere a finalidade e o impacto do relato.
             Aparência alterada com funcionamento explicitamente preservado é BAIXA, nunca ALTA.
-            Defeito visual inesperado é ERRO_FUNCIONAL; pedido de recurso novo é MELHORIA.
+            Defeito visual inesperado com operação preservada é DEFEITO_VISUAL; recurso novo é MELHORIA.
             Pedido de novo filtro, relatório ou personalização sem incidente deve retornar
             categoria MELHORIA e prioridade MELHORIA, nunca BAIXA. "Sem falha ativa" nega um incidente.
             Lentidão parcial é LENTIDAO/MEDIA mesmo quando a consulta termina e há alternativa.
@@ -105,7 +108,7 @@ public class ClassificadorIaService {
                "cancelar":{"type":"boolean","default":false},
                "foraContextoEmpresa":{"type":"boolean","default":false},
                "motivoCancelamento":{"type":"string","maxLength":600},
-               "categoriaGeradaIa":{"type":["string","null"],"enum":[null,"INDISPONIBILIDADE","ERRO_FUNCIONAL","LENTIDAO","ACESSO","DUVIDA","MELHORIA"]},
+               "categoriaGeradaIa":{"type":["string","null"],"enum":[null,"INDISPONIBILIDADE","ERRO_FUNCIONAL","DEFEITO_VISUAL","LENTIDAO","ACESSO","DUVIDA","MELHORIA"]},
                "prioridadeGeradaIa":{"type":["string","null"],"enum":[null,"CRITICA","ALTA","MEDIA","BAIXA","MELHORIA"]},
                "tituloGeradoIa":{"type":"string","minLength":16,"maxLength":160},
                "resumoTecnicoIa":{"type":"object","additionalProperties":false,
@@ -251,9 +254,11 @@ public class ClassificadorIaService {
         var regras = porRegras(titulo, descricao);
         boolean ajustadaPorRegras = false;
         boolean visualSemImpacto = somenteVisualComOperacaoPreservada(titulo, descricao);
-        if (regras.categoria() == CategoriaChamado.ACESSO && possuiBloqueioAcesso(normalizar(titulo + " " + descricao))
-                && categoria != CategoriaChamado.ACESSO) {
-            categoria = CategoriaChamado.ACESSO;
+        if ((regras.categoria() == CategoriaChamado.ACESSO && possuiBloqueioAcesso(normalizar(titulo + " " + descricao))
+                && categoria != CategoriaChamado.ACESSO)
+                || (categoria == CategoriaChamado.DEFEITO_VISUAL && regras.categoria() != null
+                    && regras.categoria() != CategoriaChamado.DEFEITO_VISUAL)) {
+            categoria = regras.categoria();
             ajustadaPorRegras = true;
         }
         // Coerência semântica: enums válidos não tornam uma combinação correta.
@@ -288,10 +293,10 @@ public class ClassificadorIaService {
             prioridade = regras.prioridade();
             ajustadaPorRegras = true;
         }
-        if (visualSemImpacto && (prioridade != Prioridade.BAIXA || categoria != CategoriaChamado.ERRO_FUNCIONAL)) {
-            log.info("Triagem: classificação incoerente com alteração visual e operação preservada; ajustando para ERRO_FUNCIONAL/BAIXA");
+        if (visualSemImpacto && (prioridade != Prioridade.BAIXA || categoria != CategoriaChamado.DEFEITO_VISUAL)) {
+            log.info("Triagem: classificação incoerente com alteração visual e operação preservada; ajustando para DEFEITO_VISUAL/BAIXA");
             prioridade = Prioridade.BAIXA;
-            categoria = CategoriaChamado.ERRO_FUNCIONAL;
+            categoria = CategoriaChamado.DEFEITO_VISUAL;
             justificativa = "Alteração visual relatada com funcionamento preservado e sem evidência de bloqueio operacional.";
             impacto = "Funcionamento preservado conforme o relato; alteração restrita à aparência da interface.";
             ajustadaPorRegras = true;
@@ -385,7 +390,7 @@ public class ClassificadorIaService {
         for (var campo : java.util.List.of("categoriaGeradaIa", "prioridadeGeradaIa")) {
             var valor = json.path(campo);
             var permitidos = campo.equals("categoriaGeradaIa")
-                    ? java.util.Set.of("INDISPONIBILIDADE", "ERRO_FUNCIONAL", "LENTIDAO", "ACESSO", "DUVIDA", "MELHORIA")
+                    ? java.util.Set.of("INDISPONIBILIDADE", "ERRO_FUNCIONAL", "DEFEITO_VISUAL", "LENTIDAO", "ACESSO", "DUVIDA", "MELHORIA")
                     : java.util.Set.of("CRITICA", "ALTA", "MEDIA", "BAIXA", "MELHORIA");
             if (!valor.isNull() && (!valor.isString() || !permitidos.contains(valor.asString())))
                 throw new IllegalArgumentException("Enum IA inválido");
@@ -479,7 +484,8 @@ public class ClassificadorIaService {
                     "(?:operacao|processo|atividade|funcao|servico|tarefa) (?:essencial|critica|critico|principal)");
             if (bloqueio && operacaoEssencial) {
                 prioridade = Prioridade.ALTA;
-            } else if (visual && !bloqueio && !acesso && !lentidao) {
+            } else if (visual && !bloqueio && !acesso && !lentidao && !possuiDadosIncorretos(relato)) {
+                categoria = CategoriaChamado.DEFEITO_VISUAL;
                 prioridade = Prioridade.BAIXA;
             } else if (acesso || lentidao || contem(relato, "uma (?:tela|impressora|estacao)|meu computador|so comigo")) {
                 prioridade = Prioridade.MEDIA;
@@ -522,12 +528,17 @@ public class ClassificadorIaService {
                 + "|(?:erro|falha) (?:ao|de (?:conexao|comunicacao|processamento|emissao|integracao|gravacao))"
                 + "|(?:botao|opcao|funcao|assinatura)( \\w+){0,6} (?:sumiu|desapareceu|ausente)"
                 + "|(?:sumiu|desapareceu)( \\w+){0,6} (?:botao|opcao|funcao|assinatura)"
-                + "|(?:sistema|servico|setor)( \\w+){0,3} (?:caiu|fora do ar|inoperante)");
+                + "|(?:sistema|servico|setor)( \\w+){0,3} (?:caiu|fora do ar|inoperante)"
+                + "|(?:fecha|encerra) sozinho|crash");
     }
 
     private static boolean possuiBloqueioAcesso(String relato) {
         return contem(relato, "(?:usuario|conta|login|credenciais)(?: (?:esta|estao|foi|ficou|ficaram|sendo|como|aparece|consta|continua|temporariamente|indevidamente))* (?:bloquead[oa]s?|desativad[oa]s?|suspens[oa]s?)"
                 + "|(?:bloquearam|desativaram|suspenderam) (?:o |a |meu |minha |meus |minhas )*(?:usuario|conta|login|credenciais)");
+    }
+
+    private static boolean possuiDadosIncorretos(String relato) {
+        return contem(relato, "(?:dados|valores?|resultados?) (?:incorret[oa]s?|errad[oa]s?|corrompid[oa]s?)");
     }
 
     private static boolean somenteVisualComOperacaoPreservada(String titulo, String descricao) {
@@ -537,7 +548,8 @@ public class ClassificadorIaService {
                 + "|permitir (?:escolher|personalizar)|opcao de (?:escolher|personalizar)");
         boolean defeitoVisual = contem(relato, "ficou diferente|mudou sozinho|desalinhad[oa]|erro de (?:escrita|texto)|letra repetida");
         return (!personalizacao || defeitoVisual) && possuiAlteracaoVisual(relato) && !possuiBloqueio(relato)
-                && !contem(relato, "sem acesso|senha invalida|acesso negado|lentidao|lento|lenta|dados incorretos|valor incorreto")
+                && !possuiDadosIncorretos(relato)
+                && !contem(relato, "sem acesso|senha invalida|acesso negado|lentidao|lento|lenta")
                 && contem(relato, "continua(?:m)?( \\w+){0,3} funcionando|funciona(?:m)?( \\w+){0,3} (?:normalmente|corretamente)"
                     + "|funcionamento preservado|operacao preservada|sem (?:afetar|impacto funcional|prejuizo)"
                     + "|nao (?:afeta|altera)( \\w+){0,4} (?:funcionamento|funcionalidade|operacao|uso)"

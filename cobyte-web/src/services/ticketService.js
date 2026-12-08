@@ -129,6 +129,8 @@ export function formatarNomeCategoria(categoria) {
       return 'Indisponibilidade';
     case 'ERRO_FUNCIONAL':
       return 'Erro Funcional';
+    case 'DEFEITO_VISUAL':
+      return 'Defeito visual';
     case 'LENTIDAO':
       return 'Lentidão';
     case 'ACESSO':

@@ -106,7 +106,7 @@ CREATE TABLE chamado (
     )),
     CONSTRAINT ck_chamado_prioridade CHECK (prioridade IN ('CRITICA', 'ALTA', 'MEDIA', 'BAIXA', 'MELHORIA')),
     CONSTRAINT ck_chamado_categoria CHECK (categoria IN (
-        'INDISPONIBILIDADE', 'ERRO_FUNCIONAL', 'LENTIDAO', 'ACESSO', 'DUVIDA', 'MELHORIA'
+        'INDISPONIBILIDADE', 'ERRO_FUNCIONAL', 'DEFEITO_VISUAL', 'LENTIDAO', 'ACESSO', 'DUVIDA', 'MELHORIA'
     )),
     CONSTRAINT ck_chamado_origem CHECK (origem IN ('TEXTO', 'VOZ'))
 );
@@ -170,10 +170,10 @@ CREATE TABLE classificacao_ia (
     prioridade_final VARCHAR(20),
     classificada_em TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT LOCALTIMESTAMP,
     CONSTRAINT ck_classificacao_categoria_sugerida CHECK (categoria_sugerida IN (
-        'INDISPONIBILIDADE', 'ERRO_FUNCIONAL', 'LENTIDAO', 'ACESSO', 'DUVIDA', 'MELHORIA'
+        'INDISPONIBILIDADE', 'ERRO_FUNCIONAL', 'DEFEITO_VISUAL', 'LENTIDAO', 'ACESSO', 'DUVIDA', 'MELHORIA'
     )),
     CONSTRAINT ck_classificacao_categoria_final CHECK (categoria_final IN (
-        'INDISPONIBILIDADE', 'ERRO_FUNCIONAL', 'LENTIDAO', 'ACESSO', 'DUVIDA', 'MELHORIA'
+        'INDISPONIBILIDADE', 'ERRO_FUNCIONAL', 'DEFEITO_VISUAL', 'LENTIDAO', 'ACESSO', 'DUVIDA', 'MELHORIA'
     )),
     CONSTRAINT ck_classificacao_prioridade_sugerida CHECK (prioridade_sugerida IN ('CRITICA', 'ALTA', 'MEDIA', 'BAIXA', 'MELHORIA')),
     CONSTRAINT ck_classificacao_prioridade_final CHECK (prioridade_final IN ('CRITICA', 'ALTA', 'MEDIA', 'BAIXA', 'MELHORIA'))

@@ -537,14 +537,14 @@ function DetalhesEmAtendimento({
     prioridadeAnterior.current = prioridadeNormalizada;
   }, [prioridadeNormalizada]);
   const [salvandoPrioridade, setSalvandoPrioridade] = useState(false);
-  const categorias = { INDISPONIBILIDADE: 'Indisponibilidade', ERRO_FUNCIONAL: 'Erro funcional', LENTIDAO: 'Lentidão', ACESSO: 'Acesso', DUVIDA: 'Dúvida', MELHORIA: 'Melhoria', OUTRA: 'Outra' };
+  const categorias = { INDISPONIBILIDADE: 'Indisponibilidade', ERRO_FUNCIONAL: 'Erro funcional', DEFEITO_VISUAL: 'Defeito visual', LENTIDAO: 'Lentidão', ACESSO: 'Acesso', DUVIDA: 'Dúvida', MELHORIA: 'Melhoria', OUTRA: 'Outra' };
   const normalizarCategoria = valor => String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replaceAll(' ', '_');
   const categoriaAtual = chamado?.categoriaPersonalizada ? 'OUTRA' : normalizarCategoria(chamado?.categoria);
   const [categoriaSelecionada, setCategoriaSelecionada] = useState(categorias[categoriaAtual] ? categoriaAtual : '');
   const [categoriaPersonalizada, setCategoriaPersonalizada] = useState(chamado?.categoriaPersonalizada || '');
   const categoriaAnterior = useRef(categoriaAtual);
   useEffect(() => {
-    const normal = ['INDISPONIBILIDADE','ERRO_FUNCIONAL','LENTIDAO','ACESSO','DUVIDA','MELHORIA','OUTRA'].includes(categoriaAtual) ? categoriaAtual : '';
+    const normal = ['INDISPONIBILIDADE','ERRO_FUNCIONAL','DEFEITO_VISUAL','LENTIDAO','ACESSO','DUVIDA','MELHORIA','OUTRA'].includes(categoriaAtual) ? categoriaAtual : '';
     const anterior = categoriaAnterior.current;
     setCategoriaSelecionada(atual => atual === anterior || !atual ? normal : atual);
     categoriaAnterior.current = normal;

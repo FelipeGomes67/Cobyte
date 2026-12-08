@@ -1,5 +1,5 @@
 import { obterVisualChamado } from './chamadoVisual.js';
-export const REPORT_CATEGORIES = ['Indisponibilidade', 'Integração', 'Acesso', 'Dúvida', 'Segurança', 'Outros'];
+export const REPORT_CATEGORIES = ['Indisponibilidade', 'Integração', 'Acesso', 'Defeito visual', 'Dúvida', 'Segurança', 'Outros'];
 export const REPORT_PRIORITIES = ['Crítica', 'Alta', 'Média', 'Baixa', 'Melhoria', 'Cancelado', 'Não aplicável', 'Sem prioridade']
   .map(name => ({ name, color: obterVisualChamado(name, 'prioridade').cor }));
 
