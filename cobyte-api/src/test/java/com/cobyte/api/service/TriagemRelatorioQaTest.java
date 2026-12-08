@@ -13,6 +13,57 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class TriagemRelatorioQaTest {
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {
+            "Diz que meu usuário está bloqueado por excesso de tentativas mas eu só tentei uma vez. Libera urgente.",
+            "Minha conta foi bloqueada indevidamente.",
+            "Meu login está temporariamente bloqueado."
+    })
+    void bloqueioDeContaCorrigeCategoriaFuncionalSemInventarUrgencia(String relato) {
+        var resultado = classificar(relato, "ERRO_FUNCIONAL", "MEDIA", false);
+        assertEquals(CategoriaChamado.ACESSO, resultado.categoria());
+        assertEquals(Prioridade.MEDIA, resultado.prioridade());
+        assertTrue(resultado.justificativa().contains("Revisão necessária"));
+        assertFalse(resultado.foraDoEscopo());
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {
+            "A cor do ícone ficou diferente, mas o botão continua funcionando normalmente.",
+            "O título do relatório está desalinhado, mas os dados e a impressão estão corretos."
+    })
+    void defeitoApenasDeAparenciaRecebeCategoriaPropriaMesmoComRespostaFuncional(String relato) {
+        var resultado = classificar(relato, "ERRO_FUNCIONAL", "ALTA", false);
+        assertEquals(CategoriaChamado.DEFEITO_VISUAL, resultado.categoria());
+        assertEquals(Prioridade.BAIXA, resultado.prioridade());
+    }
+
+    @Test void aceitaNovaCategoriaVisualDoModeloSemCairEmContingencia() {
+        var resultado = classificar("A cor do ícone mudou, mas o botão continua funcionando normalmente.", "DEFEITO_VISUAL", "BAIXA", false);
+        assertEquals(CategoriaChamado.DEFEITO_VISUAL, resultado.categoria());
+        assertEquals(Prioridade.BAIXA, resultado.prioridade());
+        assertTrue(resultado.justificativa().contains("[Enriquecida]"));
+        assertFalse(resultado.justificativa().contains("Contingência"));
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {
+            "O botão de assinar laudo sumiu da tela e não consigo concluir a assinatura.",
+            "O sistema fecha sozinho ao abrir o antibiograma.",
+            "O sistema trava quando abro o antibiograma."
+    })
+    void operacaoImpedidaNaoPodeSerClassificadaComoDefeitoVisual(String relato) {
+        var resultado = classificar(relato, "DEFEITO_VISUAL", "MEDIA", false);
+        assertEquals(CategoriaChamado.ERRO_FUNCIONAL, resultado.categoria());
+        assertEquals(Prioridade.MEDIA, resultado.prioridade());
+    }
+
+    @Test void dadosIncorretosImpedemClassificacaoComoApenasVisual() {
+        var resultado = classificar("O título do relatório está desalinhado e os dados incorretos, embora o botão continue funcionando normalmente.", "DEFEITO_VISUAL", "MEDIA", false);
+        assertEquals(CategoriaChamado.ERRO_FUNCIONAL, resultado.categoria());
+        assertEquals(Prioridade.MEDIA, resultado.prioridade());
+    }
+
     private static final String MELHORIA = "QA Cobyte: gostaria de adicionar um filtro por data no relatório interno de treinamentos. O relatório funciona normalmente, sem falha ativa.";
     private static final String LENTIDAO = "QA Cobyte: o portal interno de RH está lento ao consultar férias, mas a consulta termina e consigo trabalhar normalmente. O atendimento aos clientes não foi afetado.";
     private static final String INDISPONIBILIDADE = "QA Cobyte: o aplicativo bancário e o PIX estão totalmente indisponíveis para todos os clientes. Ninguém consegue acessar ou efetuar pagamentos.";

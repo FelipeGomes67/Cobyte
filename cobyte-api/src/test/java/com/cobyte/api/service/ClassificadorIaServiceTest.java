@@ -98,7 +98,7 @@ class ClassificadorIaServiceTest {
             var resultado = classificador.classificar("", relato).orElseThrow();
             assertEquals(esperada, resultado.prioridade());
             if (esperada == Prioridade.BAIXA) {
-                assertEquals(CategoriaChamado.ERRO_FUNCIONAL, resultado.categoria());
+                assertEquals(CategoriaChamado.DEFEITO_VISUAL, resultado.categoria());
                 assertTrue(resultado.justificativa().contains("[Revisão necessária]"));
                 assertFalse(resultado.justificativa().contains("melhoria para a estética"));
                 assertTrue(resultado.resumoTecnicoIa().impactoOperacional().contains("Funcionamento preservado"));
@@ -113,8 +113,15 @@ class ClassificadorIaServiceTest {
             "O token expirado impede meu acesso ao portal, ACESSO, MEDIA",
             "Minha senha aparece como inválida apenas para mim e os colegas conseguem acessar, ACESSO, MEDIA",
             "A tela está lenta mas conclui a consulta, LENTIDAO, MEDIA",
-            "O PDF tem erro de alinhamento na quebra de página, ERRO_FUNCIONAL, BAIXA",
-            "A cor do ícone ficou diferente; o botão continua funcionando., ERRO_FUNCIONAL, BAIXA",
+            "O PDF tem erro de alinhamento na quebra de página, DEFEITO_VISUAL, BAIXA",
+            "A cor do ícone ficou diferente; o botão continua funcionando., DEFEITO_VISUAL, BAIXA",
+            "O título do relatório está desalinhado mas os dados e a impressão estão corretos, DEFEITO_VISUAL, BAIXA",
+            "Diz que meu usuário está bloqueado por excesso de tentativas mas eu só tentei uma vez. Libera urgente., ACESSO, MEDIA",
+            "Minha conta foi bloqueada indevidamente, ACESSO, MEDIA",
+            "Bloquearam meu login após tentativas de autenticação, ACESSO, MEDIA",
+            "Meu usuário não está bloqueado mas dá erro ao salvar o registro, ERRO_FUNCIONAL, INDEFINIDA",
+            "O sistema fecha sozinho ao abrir o antibiograma, ERRO_FUNCIONAL, INDEFINIDA",
+            "O título do relatório está desalinhado e os dados incorretos, ERRO_FUNCIONAL, INDEFINIDA",
             "A cor do ícone mudou mas não consigo concluir a operação essencial, ERRO_FUNCIONAL, ALTA",
             "A cor do ícone mudou e o sistema inteiro caiu, INDISPONIBILIDADE, CRITICA",
             "Como faço para usar esta funcionalidade?, DUVIDA, INDEFINIDA",

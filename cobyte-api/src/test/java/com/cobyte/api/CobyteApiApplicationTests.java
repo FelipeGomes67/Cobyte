@@ -47,6 +47,46 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @Transactional
 class CobyteApiApplicationTests {
+    @Test
+    void categoriaVisualDaIaPersisteEPodeSerRevisadaPeloSuporte() throws Exception {
+        var empresa = empresa("00000000000909");
+        var cliente = usuario("cliente-visual", PerfilUsuario.CLIENTE, empresa);
+        var suporte = usuario("suporte-visual", PerfilUsuario.SUPORTE, empresa);
+        when(classificador.classificar(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.any(ContextoTriagemEmpresa.class)))
+                .thenReturn(Optional.of(new com.cobyte.api.dto.response.ClassificacaoIaResultadoReponse(
+                        com.cobyte.api.model.enums.Prioridade.BAIXA,
+                        com.cobyte.api.model.enums.CategoriaChamado.DEFEITO_VISUAL,
+                        "Aparência alterada com operação preservada.")));
+        var json = new MockMultipartFile("chamado", "chamado.json", "application/json",
+                "{\"titulo\":\"Ícone com cor diferente\",\"descricao\":\"A cor do ícone mudou mas o botão continua funcionando.\"}".getBytes(StandardCharsets.UTF_8));
+        var arquivo = new MockMultipartFile("arquivos", "evidencia.pdf", "application/pdf", "%PDF-1.7".getBytes(StandardCharsets.UTF_8));
+        http.perform(multipart("/api/chamados").file(json).file(arquivo).header("Authorization", bearer(cliente)))
+                .andExpect(status().isCreated());
+        filaTriagem.processarProximaTriagem();
+        var c = chamados.findBySolicitanteIdAndEmpresaIdOrderByAbertoEmDesc(cliente.getId(), empresa.getId()).get(0);
+        chamados.flush();
+        var ia = classificacoes.findByChamadoId(c.getId()).orElseThrow();
+        assertEquals(com.cobyte.api.model.enums.CategoriaChamado.DEFEITO_VISUAL, c.getCategoria());
+        assertEquals(com.cobyte.api.model.enums.CategoriaChamado.DEFEITO_VISUAL, ia.getCategoriaSugerida());
+        http.perform(get("/api/chamados/listagem").param("visao", "ativos").header("Authorization", bearer(cliente)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.pagina.content[0].categoria").value("DEFEITO_VISUAL"));
+        c.adicionarTecnico(suporte);
+        c.setStatus(StatusChamado.EM_ANALISE);
+        chamados.saveAndFlush(c);
+        String rota = "/api/chamados/" + c.getIdPublico();
+        http.perform(patch(rota + "/categoria").header("Authorization", bearer(suporte))
+                .contentType("application/json").content("{\"novaCategoria\":\"ERRO_FUNCIONAL\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.categoria").value("ERRO_FUNCIONAL"));
+        assertEquals(com.cobyte.api.model.enums.CategoriaChamado.DEFEITO_VISUAL, ia.getCategoriaSugerida());
+        assertEquals(com.cobyte.api.model.enums.CategoriaChamado.ERRO_FUNCIONAL, ia.getCategoriaFinal());
+        http.perform(patch(rota + "/categoria").header("Authorization", bearer(suporte))
+                .contentType("application/json").content("{\"novaCategoria\":\"DEFEITO_VISUAL\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.categoria").value("DEFEITO_VISUAL"));
+        chamados.flush();
+        assertEquals(com.cobyte.api.model.enums.CategoriaChamado.DEFEITO_VISUAL, ia.getCategoriaFinal());
+    }
+
     @Autowired MockMvc http;
     @Autowired com.cobyte.api.service.ChamadoService filaTriagem;
     @Autowired UsuarioRepository usuarios;
