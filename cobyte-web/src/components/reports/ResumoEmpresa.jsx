@@ -28,10 +28,10 @@ export default function ResumoEmpresa({ tickets, usuario }) {
         <div className="empresa-indicador-icone"><Icone size={27} strokeWidth={1.8} aria-hidden="true" /></div>
       </article>)}</div>
     <div className="empresa-graficos">
-      <BarrasResumo titulo="Situação dos chamados da empresa" itens={Object.values(STATUS_VISUAL).map(v=>({...v,quantidade:tickets.filter(t=>t.status===v.nome).length}))}/>
-      <BarrasResumo titulo="Prioridades da empresa" itens={Object.values(PRIORIDADE_VISUAL).map(v=>({...v,quantidade:tickets.filter(t=>t.priority===v.nome).length}))}/>
-      <BarrasResumo titulo="Principais problemas da empresa" itens={grupos('category').sort((a, b) => b.quantidade - a.quantidade || a.nome.localeCompare(b.nome, 'pt-BR'))}/>
-      <BarrasResumo titulo="Chamados abertos nos últimos 6 meses" itens={meses}/>
+      <BarrasResumo titulo="Chamados por status" itens={Object.values(STATUS_VISUAL).map(v=>({...v,quantidade:tickets.filter(t=>t.status===v.nome).length}))}/>
+      <BarrasResumo titulo="Chamados por prioridade" itens={Object.values(PRIORIDADE_VISUAL).map(v=>({...v,quantidade:tickets.filter(t=>t.priority===v.nome).length}))}/>
+      <BarrasResumo titulo="Chamados por categoria" itens={grupos('category').sort((a, b) => b.quantidade - a.quantidade || a.nome.localeCompare(b.nome, 'pt-BR'))}/>
+      <BarrasResumo titulo="Chamados criados nos últimos 6 meses" itens={meses}/>
     </div>
     <section className="panel empresa-aguardando">
       <header><div className="empresa-indicador-icone"><MessageCircleQuestion size={24} aria-hidden="true" /></div><div><h2>Aguardando solicitante</h2><p>Chamados que dependem de uma resposta para o atendimento continuar.</p></div><strong>{aguardando.length}</strong></header>
