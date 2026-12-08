@@ -64,6 +64,8 @@ public class ClassificadorIaService {
             Categoria identifica o sintoma:
             ERRO_FUNCIONAL: operação que falha, resultado incorreto, função ou botão necessário ausente.
             INDISPONIBILIDADE: sistema ou serviço inacessível. ACESSO: senha, login ou permissão.
+            Usuário, conta ou login bloqueado, inclusive por excesso de tentativas ou bloqueio
+            indevido, é ACESSO. A palavra urgente sozinha não aumenta a prioridade.
             LENTIDAO: operação demora, mas termina. DUVIDA: orientação sem incidente.
             MELHORIA: evolução sem falha ou bloqueio atual.
 
@@ -249,6 +251,11 @@ public class ClassificadorIaService {
         var regras = porRegras(titulo, descricao);
         boolean ajustadaPorRegras = false;
         boolean visualSemImpacto = somenteVisualComOperacaoPreservada(titulo, descricao);
+        if (regras.categoria() == CategoriaChamado.ACESSO && possuiBloqueioAcesso(normalizar(titulo + " " + descricao))
+                && categoria != CategoriaChamado.ACESSO) {
+            categoria = CategoriaChamado.ACESSO;
+            ajustadaPorRegras = true;
+        }
         // Coerência semântica: enums válidos não tornam uma combinação correta.
         // Só substitui a resposta do modelo quando o próprio relato sustenta a regra.
         if (regras.categoria() == CategoriaChamado.INDISPONIBILIDADE
@@ -449,9 +456,10 @@ public class ClassificadorIaService {
         bloqueio = bloqueio || acaoAusente;
         String afirmacoes = relato.replaceAll("\\bsem (?:qualquer |nenhuma )?(?:falhas?|erros?)(?: ativ[oa]s?)?\\b", " ")
                 .replaceAll("\\bnao (?:ha|existe[m]?|apresenta) (?:nenhuma |qualquer )?(?:falhas?|erros?)\\b", " ");
-        boolean erro = bloqueio || contem(afirmacoes, "erros?|falh(?:a|ou|ando)|incorret[oa]s?|duplicad[oa]s?|sumiu|dados corrompidos|vazamento|invasao");
+        boolean bloqueioAcesso = possuiBloqueioAcesso(relato);
+        boolean erro = bloqueio || bloqueioAcesso || contem(afirmacoes, "erros?|falh(?:a|ou|ando)|incorret[oa]s?|duplicad[oa]s?|sumiu|dados corrompidos|vazamento|invasao");
         boolean lentidao = contem(relato, "lentidao|lent[oa]s?|demora\\w*|carregando (?:infinito|sem parar)");
-        boolean acesso = contem(relato, "acesso|log(?:in|ar)|senhas?|permiss(?:ao|oes)|autenticacao|token expirad[oa]");
+        boolean acesso = bloqueioAcesso || contem(relato, "acesso|log(?:in|ar)|senhas?|permiss(?:ao|oes)|autenticacao|token expirad[oa]");
         boolean visual = possuiAlteracaoVisual(relato);
 
         if (paradaGeral) {
@@ -515,6 +523,11 @@ public class ClassificadorIaService {
                 + "|(?:botao|opcao|funcao|assinatura)( \\w+){0,6} (?:sumiu|desapareceu|ausente)"
                 + "|(?:sumiu|desapareceu)( \\w+){0,6} (?:botao|opcao|funcao|assinatura)"
                 + "|(?:sistema|servico|setor)( \\w+){0,3} (?:caiu|fora do ar|inoperante)");
+    }
+
+    private static boolean possuiBloqueioAcesso(String relato) {
+        return contem(relato, "(?:usuario|conta|login|credenciais)(?: (?:esta|estao|foi|ficou|ficaram|sendo|como|aparece|consta|continua|temporariamente|indevidamente))* (?:bloquead[oa]s?|desativad[oa]s?|suspens[oa]s?)"
+                + "|(?:bloquearam|desativaram|suspenderam) (?:o |a |meu |minha |meus |minhas )*(?:usuario|conta|login|credenciais)");
     }
 
     private static boolean somenteVisualComOperacaoPreservada(String titulo, String descricao) {
