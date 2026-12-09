@@ -41,7 +41,15 @@ export function TicketsPage({ mode }) {
       ? "Chamados finalizados"
       : mode === "mine" || !ehSuporte
         ? "Meus chamados"
-        : "Todos os chamados";
+        : "Chamados abertos";
+
+  const description = mode === "history"
+    ? "Consulte os chamados resolvidos, fechados e cancelados da sua empresa."
+    : mode === "mine" || !ehSuporte
+      ? ehCliente
+        ? "Acompanhe os chamados em andamento que você abriu e responda à equipe de suporte."
+        : "Acompanhe os chamados em andamento dos quais você participa como técnico."
+      : "Acompanhe os chamados em aberto, em análise, em atendimento ou aguardando solicitante da sua empresa.";
 
   const createButton = ehCliente ? (
     <button
@@ -55,7 +63,7 @@ export function TicketsPage({ mode }) {
     <>
       <Heading
         title={title}
-        description={mode === "history" ? "Consulte os chamados resolvidos, fechados e cancelados." : "Acompanhe solicitações e atualizações da equipe de suporte."}
+        description={description}
         action={createButton}
       />
 
@@ -75,7 +83,7 @@ export function TicketsPage({ mode }) {
           }
           porPrioridade={mode === "mine"}
           historico={mode === "history"}
-          titulo={mode === "history" ? "Chamados finalizados" : "Solicitações"}
+          titulo={title}
           tickets={tickets}
           query={query}
           onSearch={setQuery}

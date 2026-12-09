@@ -10,9 +10,9 @@ import "../css/ChamadosEmpresa.css";
 export default function ChamadosEmpresa() {
   const { usuario } = useAutenticacao();
   const nomeEmpresa =
-    typeof usuario?.empresa === "object"
+    usuario?.empresaNome || (typeof usuario?.empresa === "object"
       ? usuario.empresa?.nome
-      : usuario?.empresa;
+      : usuario?.empresa);
   const [busca, definirBusca] = useEstadoUrl("busca", "");
   const [tentativa, definirTentativa] = useState(0);
   const { tickets: lista, loading, error, remoto } = useListaChamados("ativos", tentativa);
@@ -25,11 +25,11 @@ export default function ChamadosEmpresa() {
       <div className="page-heading">
         <div>
           <div className="eyebrow">Central de Suporte</div>
-          <h1>Todos os chamados</h1>
+          <h1>Chamados abertos</h1>
           <p>
             {nomeEmpresa
-              ? `Acompanhe os chamados da empresa ${nomeEmpresa}.`
-              : "Acompanhe os chamados da sua empresa."}
+              ? `Acompanhe os chamados em andamento de ${nomeEmpresa}, incluindo os de outros solicitantes.`
+              : "Acompanhe os chamados em andamento da sua empresa, incluindo os de outros solicitantes."}
           </p>
         </div>
         <Link className="primary-button" to="/chamados/novo">
@@ -50,7 +50,7 @@ export default function ChamadosEmpresa() {
           tickets={chamados}
           query={busca}
           onSearch={definirBusca}
-          titulo="Todos os chamados"
+          titulo="Chamados abertos"
           rotaBase="/chamados-empresa"
         />
       )}
