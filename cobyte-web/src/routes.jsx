@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import AppLayout from './components/layout/AppLayout';
-import SkeletonLoading from './components/common/SkeletonLoading';
+import AvisoCarregamentoDados from './components/common/AvisoCarregamentoDados';
 import UsuariosPendentes from './pages/UsuariosPendentes';
 import LoginPage from './pages/Login';
 import EsqueciSenha from './pages/EsqueciSenha';
@@ -40,7 +40,7 @@ export function ProtectedRoute() {
 
   // Enquanto inicializa e valida o token existente com a API
   if (inicializando) {
-    return <main className="auth-screen"><SkeletonLoading variante="pagina" mensagem="Carregando sessão..." /></main>;
+    return <main className="auth-screen"><AvisoCarregamentoDados carregando mensagem="Validando sessão..." /></main>;
   }
 
   // Se a inicialização terminou e não há usuário válido autenticado
@@ -83,7 +83,7 @@ export function PublicRoute({ children }) {
   const token = obterToken();
 
   if (token && inicializando) {
-    return <main className="auth-screen"><SkeletonLoading variante="pagina" mensagem="Carregando sessão..." /></main>;
+    return <main className="auth-screen"><AvisoCarregamentoDados carregando mensagem="Validando sessão..." /></main>;
   }
 
   if (usuario && token) {
@@ -98,7 +98,7 @@ function RotaRaiz() {
   const token = obterToken();
 
   if (token && inicializando) {
-    return <main className="auth-screen"><SkeletonLoading variante="pagina" mensagem="Carregando sessão..." /></main>;
+    return <main className="auth-screen"><AvisoCarregamentoDados carregando mensagem="Validando sessão..." /></main>;
   }
 
   return usuario && token ? <Navigate to={rotaInicial(usuario?.perfil)} replace /> : <Navigate to="/login" replace />;
@@ -107,7 +107,7 @@ function RotaRaiz() {
 export default function RotasAplicacao() {
   return (
     <BrowserRouter>
-      <Suspense fallback={<main className="auth-screen"><SkeletonLoading variante="pagina" mensagem="Carregando página..." /></main>}>
+      <Suspense fallback={<main className="auth-screen"><AvisoCarregamentoDados carregando mensagem="Abrindo página..." /></main>}>
       <Routes>
         <Route path="/" element={<RotaRaiz />} />
         <Route path="/esqueci-senha" element={<PublicRoute><EsqueciSenha /></PublicRoute>} />
@@ -144,8 +144,8 @@ export default function RotasAplicacao() {
           <Route path="/chamados/:id" element={<DetalhesChamado />} />
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/dashboard/:ticketId" element={<DetalhesChamado />} />
-          <Route path="/chamados" element={<TicketsPage mode="all" />} />
-          <Route path="/todos-chamados" element={<TicketsPage mode="all" />} />
+          <Route path="/chamados" element={<TicketsPage key="ativos" mode="all" />} />
+          <Route path="/todos-chamados" element={<TicketsPage key="ativos" mode="all" />} />
           <Route
             path="/chamados/novo"
             element={
@@ -168,7 +168,7 @@ export default function RotasAplicacao() {
           <Route path="/chamados-empresa/:id" element={<ExigirCliente><DetalhesChamado /></ExigirCliente>} />
           <Route path="/chamados-empresa" element={<ExigirCliente><ChamadosEmpresa /></ExigirCliente>} />
           <Route path="/meus-chamados/:ticketId" element={<DetalhesChamado />} />
-          <Route path="/historico" element={<TicketsPage mode="history" />} />
+          <Route path="/historico" element={<TicketsPage key="finalizados" mode="history" />} />
           <Route path="/historico/:ticketId" element={<DetalhesChamado />} />
           <Route
             path="/relatorios"

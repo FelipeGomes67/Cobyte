@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useDadosChamados } from './useDadosChamados';
 import api from '../services/api';
@@ -6,6 +6,7 @@ import { mapearChamadoApi, formatarNomeStatus, formatarNomePrioridade } from '..
 import { parametrosListagem } from '../utils/consultaChamados';
 
 export function useListaChamados(visao, tentativa = 0) {
+  const entrada = useId();
   const [url] = useSearchParams();
   const consulta = JSON.stringify(parametrosListagem(url, visao));
   const [adiada, setAdiada] = useState(consulta);
@@ -24,6 +25,11 @@ export function useListaChamados(visao, tentativa = 0) {
         responsaveis: [...data.responsaveis.map(t => ({ valor: 'id:' + t.id, nome: t.nome })), { valor: 'sem-responsavel', nome: 'Sem responsável' }],
       } };
   }, [adiada]);
-  const estado = useDadosChamados('lista:' + adiada, buscar, tentativa);
-  return { ...estado, tickets: estado.data?.tickets || [], remoto: estado.data?.remoto, atualizando: consulta !== adiada };
+  const estado = useDadosChamados('lista:' + entrada + ':' + adiada, buscar, tentativa);
+  // A consulta anterior não deve aparecer durante o debounce dos filtros.
+  const aguardandoConsulta = consulta !== adiada;
+  const data = aguardandoConsulta ? null : estado.data;
+  return { ...estado, data, loading: aguardandoConsulta || estado.loading,
+    error: aguardandoConsulta ? null : estado.error,
+    tickets: data?.tickets || [], remoto: data?.remoto, atualizando: aguardandoConsulta };
 }
