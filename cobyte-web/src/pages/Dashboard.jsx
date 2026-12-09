@@ -1,5 +1,5 @@
 import ResumoEmpresa from "../components/reports/ResumoEmpresa";
-import SkeletonLoading from "../components/common/SkeletonLoading";
+import AvisoCarregamentoDados from "../components/common/AvisoCarregamentoDados";
 import ChamadoBadge from "../components/ticket/ChamadoBadge";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -23,11 +23,11 @@ function Etiqueta({ children, tom = "" }) {
   );
 }
 
-function Indicadores({ dados }) {
+function Indicadores({ dados, carregando }) {
   const dentroMeta =
     dados.cumprimentoSla !== null && dados.cumprimentoSla >= 90;
   return (
-    <section className="dash-metrics" aria-label="Indicadores dos chamados">
+    <section className="dash-metrics" aria-label="Indicadores dos chamados" aria-busy={carregando}>
       <article className="dash-card dash-metric">
         <div className="dash-metric-heading">
           <h2>Chamados Ativos na Fila</h2>
@@ -59,7 +59,7 @@ function Indicadores({ dados }) {
             : `${dados.cumprimentoSla.toFixed(1)}%`}
         </strong>
         <p>
-          {dados.cumprimentoSla === null
+          {carregando ? "Aguardando dados" : dados.cumprimentoSla === null
             ? "Sem chamados concluídos com SLA"
             : dentroMeta
               ? "Excelente · Dentro da meta"
@@ -539,15 +539,15 @@ export default function DashboardPage() {
     return () => window.clearInterval(intervalo);
   }, []);
   const dados = calcularDashboard(chamados, agora);
+  if (carregando && !chamados.length) {
+    dados.cumprimentoSla = 0; dados.tempoResolucao = 0; dados.tempoResposta = 0;
+  }
   if (usuario?.perfil === "CLIENTE") {
-    if (carregando)
-      return <SkeletonLoading variante="dashboard" mensagem="Carregando indicadores da empresa..." />;
-    if (erro) return <p role="alert">{erro}</p>;
     if (!usuario.empresaId)
       return (
         <p>Os indicadores estarão disponíveis após a vinculação da empresa.</p>
       );
-    return <ResumoEmpresa tickets={chamados} usuario={usuario} />;
+    return <ResumoEmpresa tickets={chamados} usuario={usuario} carregando={carregando} erro={erro} />;
   }
 
   return (
@@ -556,6 +556,7 @@ export default function DashboardPage() {
         <div>
           <h1>Dashboard da empresa</h1>
           <p>{usuario?.empresaNome || usuario?.empresa || 'Sua empresa'} · Indicadores de todos os chamados da empresa</p>
+          <AvisoCarregamentoDados carregando={carregando} />
         </div>
       </div>
       {erro && (
@@ -563,11 +564,8 @@ export default function DashboardPage() {
           {erro}
         </p>
       )}
-      {carregando ? (
-        <SkeletonLoading variante="dashboard" mensagem="Carregando indicadores..." />
-      ) : (
         <>
-          <Indicadores dados={dados} />
+          <Indicadores dados={dados} carregando={carregando} />
           <div className="dash-distributions">
             <DistribuicaoStatus itens={dados.status} total={dados.total} />
             <DistribuicaoBarras
@@ -582,7 +580,7 @@ export default function DashboardPage() {
               contexto="RECORRÊNCIA POR CATEGORIA"
               titulo="Chamados por Categoria"
               itens={dados.categorias
-                .filter((item) => item.quantidade > 0)
+                .filter((item) => carregando || item.quantidade > 0)
                 .sort(
                   (a, b) =>
                     b.quantidade - a.quantidade ||
@@ -595,7 +593,6 @@ export default function DashboardPage() {
           <GraficoVolume dias={dados.evolucao} />
           <ChamadosPrioritarios chamados={dados.prioritarios} agora={agora} />
         </>
-      )}
     </div>
   );
 }

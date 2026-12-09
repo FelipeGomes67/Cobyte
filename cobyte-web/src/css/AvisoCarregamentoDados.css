@@ -1,0 +1,7 @@
+.aviso-carregamento-dados,
+.page-heading .aviso-carregamento-dados {
+  min-height: 20px;
+  margin: 4px 0 0;
+  color: #526176;
+  font: 400 13px/20px var(--font-body);
+}

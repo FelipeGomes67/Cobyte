@@ -1,6 +1,6 @@
 import { useAutenticacao } from '../hooks/useAuth';
 import { prepararRelatorio, baixarCsvRelatorio } from '../utils/exportacaoRelatorios';
-import SkeletonLoading from '../components/common/SkeletonLoading';
+import AvisoCarregamentoDados from '../components/common/AvisoCarregamentoDados';
 import { formatChartNumber } from '../utils/chartUtils';
 import { BarrasResumo } from "../components/reports/ResumoEmpresa";
 import { useState } from "react";
@@ -15,12 +15,12 @@ import {
   getReportYears,
 } from "../utils/reportMetrics";
 
-function PageHeading() {
+function PageHeading({ carregando }) {
   return (
     <div className="page-heading reports-heading">
       <div>
         <h1>Relatórios</h1>
-        <p>Indicadores de desempenho do atendimento.</p>
+        <p>Indicadores de desempenho do atendimento.</p><AvisoCarregamentoDados carregando={carregando} />
       </div>
     </div>
   );
@@ -99,11 +99,11 @@ function HorizontalBars({ items, variant = "category" }) {
     </>
   );
 }
-function CategoryChart({ categories }) {
+function CategoryChart({ categories, carregando }) {
   return (
     <section className="panel chart-panel category-panel">
       <h2>Chamados por Categoria</h2>
-      {categories.every((item) => item.count === 0) ? (
+      {!carregando && categories.every((item) => item.count === 0) ? (
         <div className="chart-empty">Sem dados no período</div>
       ) : (
         <div className="category-chart-content">
@@ -114,7 +114,7 @@ function CategoryChart({ categories }) {
   );
 }
 
-function PriorityChart({ priorities }) {
+function PriorityChart({ priorities, carregando }) {
   return (
     <section className="panel chart-panel priority-panel">
       <div className="priority-panel-heading">
@@ -124,7 +124,7 @@ function PriorityChart({ priorities }) {
         </div>
         <span>{priorities.length} níveis</span>
       </div>
-      {priorities.every((item) => item.count === 0) ? (
+      {!carregando && priorities.every((item) => item.count === 0) ? (
         <div className="chart-empty">Sem dados no período</div>
       ) : (
         <HorizontalBars items={priorities} variant="priority" />
@@ -201,7 +201,7 @@ export default function ReportsPage() {
   const years = getReportYears();
   const [selectedYear, setSelectedYear] = useState(() => years[0]);
   async function exportar(formato) {
-    if (exportando) return;
+    if (loading || exportando || error) return;
     setExportando(true); setErroExportacao('');
     try {
       const r = prepararRelatorio({ tickets, empresa: usuario?.empresaNome || usuario?.empresa,
@@ -211,11 +211,8 @@ export default function ReportsPage() {
     } catch (erro) { setErroExportacao(erro.message || 'Não foi possível exportar. Tente novamente.'); }
     finally { setExportando(false); }
   }
-  if (loading)
-    return (
-      <SkeletonLoading variante="dashboard" mensagem="Carregando relatórios..." />
-    );
   const summary = getReportSummary(tickets);
+  if (loading && !tickets.length) { summary.rating = 0; summary.firstResponseMinutes = 0; summary.slaPercent = 0; }
   const trend = getMonthlyTrend(tickets, new Date(), selectedYear);
   const rating =
     summary.rating === null
@@ -227,7 +224,7 @@ export default function ReportsPage() {
       : Math.round(summary.firstResponseMinutes);
   return (
     <>
-      <PageHeading />
+      <PageHeading carregando={loading} />
       <div className="panel relatorio-filtros">
         <label>
           Técnico responsável
@@ -272,8 +269,8 @@ export default function ReportsPage() {
         </span>
       </div>
       <div className="relatorio-exportacao">
-        <button type="button" className="secondary-button" disabled={exportando || Boolean(error) || (inicio && fim && inicio > fim)} onClick={() => exportar('csv')}>Exportar CSV</button>
-        <button type="button" className="primary-button" disabled={exportando || Boolean(error) || (inicio && fim && inicio > fim)} onClick={() => exportar('pdf')}>{exportando ? 'Preparando arquivo...' : 'Exportar PDF'}</button>
+        <button type="button" className="secondary-button" disabled={loading || exportando || Boolean(error) || (inicio && fim && inicio > fim)} onClick={() => exportar('csv')}>Exportar CSV</button>
+        <button type="button" className="primary-button" disabled={loading || exportando || Boolean(error) || (inicio && fim && inicio > fim)} onClick={() => exportar('pdf')}>{exportando ? 'Preparando arquivo...' : 'Exportar PDF'}</button>
         <span>Exporta os chamados dos filtros atuais e a evolução mensal do ano selecionado.</span>
       </div>
       {erroExportacao && <p role="alert">{erroExportacao}</p>}
@@ -306,16 +303,16 @@ export default function ReportsPage() {
         />
       </div>
       <div className="charts-grid">
-        <CategoryChart categories={summary.categories} />
-        <PriorityChart priorities={summary.priorities} />
+        <CategoryChart categories={summary.categories} carregando={loading} />
+        <PriorityChart priorities={summary.priorities} carregando={loading} />
       </div>
       <div className="empresa-graficos" style={{ marginBottom: 20 }}>
         <BarrasResumo
-          titulo="Chamados por origem"
+          carregando={loading} titulo="Chamados por origem"
           itens={agrupar("origem")}
         />
         <BarrasResumo
-          titulo="Chamados por técnico responsável"
+          carregando={loading} titulo="Chamados por técnico responsável"
           itens={agrupar("assigneeName")}
         />
       </div>
