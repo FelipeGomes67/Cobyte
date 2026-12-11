@@ -1,3 +1,4 @@
+import EstadoListaVazia from '../components/common/EstadoListaVazia';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { obterVisualNotificacao } from '../utils/notificacaoVisual';
@@ -56,7 +57,14 @@ export default function Notificacoes() {
       {dados.erro && <EstadoConteudo tipo="erro" mensagem={dados.erro}
         onTentar={() => window.dispatchEvent(new Event(EVENTO_NOTIFICACOES))} />}
       {dados.carregando ? <EstadoConteudo tipo="carregando" mensagem="Carregando notificações..." />
-        : !dados.erro && !dados.content.length ? <EstadoConteudo mensagem="Nenhuma notificação encontrada neste filtro." /> : null}
+        : !dados.erro && !dados.content.length ? <EstadoListaVazia filtrado={aba !== 'todas'}
+            titulo={page > 0 ? 'Nenhuma notificação nesta página' : aba === 'todas' ? 'Nenhuma notificação por enquanto' : aba === 'nao-lidas' ? 'Você está em dia' : 'Nenhuma notificação neste filtro'}
+            mensagem={page > 0 ? 'Volte à primeira página para consultar as notificações disponíveis.'
+              : aba === 'todas' ? 'Novas mensagens e atualizações dos seus chamados aparecerão aqui.'
+                : aba === 'nao-lidas' ? 'Você não tem notificações não lidas.' : 'Selecione Todas para consultar os outros tipos de notificação.'}
+            rotuloLimpar="Ver todas as notificações"
+            onLimpar={aba !== 'todas' ? () => { setAba('todas'); setPage(0); } : undefined}
+            onPrimeiraPagina={page > 0 ? () => setPage(0) : undefined} /> : null}
       <div className="lista-notificacoes-itens">
         {!dados.carregando && dados.content.map(item => {
           const visual = obterVisualNotificacao(item);

@@ -1,5 +1,4 @@
 import { useState } from "react";
-import EstadoConteudo from "../components/common/EstadoConteudo";
 import { useEstadoUrl } from "../hooks/useEstadoUrl";
 import { useListaChamados } from "../hooks/useListaChamados";
 import { useNavigate } from "react-router-dom";
@@ -67,16 +66,17 @@ export function TicketsPage({ mode }) {
         action={createButton}
       />
 
-      {error && (
-        <EstadoConteudo
-          tipo="erro"
-          mensagem={error}
-          onTentar={() => setTentativa((v) => v + 1)}
-        />
-      )}
       {(
         <TabelaChamados
           remoto={remoto} carregando={loading} tamanhoPagina={20}
+          erro={error} onTentar={() => setTentativa(v => v + 1)}
+          tituloVazio={mode === 'history' ? 'Nenhum chamado finalizado' : mode === 'mine' || !ehSuporte ? 'Você não tem chamados ativos' : 'Nenhum chamado ativo'}
+          mensagemVazia={mode === 'history'
+            ? 'Os chamados resolvidos, fechados e cancelados da sua empresa aparecerão aqui.'
+            : mode === 'mine' || !ehSuporte
+              ? ehCliente ? 'Os chamados que você abrir aparecerão aqui enquanto estiverem em andamento.'
+                : 'Os atendimentos dos quais você participar aparecerão aqui enquanto estiverem em andamento.'
+              : 'Não há chamados em andamento na sua empresa.'}
           ocultarEmpresa
           ocultarFiltroResponsavel={
             mode === "mine" || (!ehSuporte && mode !== "history")

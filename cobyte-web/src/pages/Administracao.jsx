@@ -1,3 +1,4 @@
+import EstadoListaVazia from '../components/common/EstadoListaVazia';
 import { useEffect, useRef, useState } from 'react';
 import { Pencil, Plus, UserCheck, UserX } from 'lucide-react';
 import FormModal from '../components/common/FormModal';
@@ -64,6 +65,7 @@ export default function Administracao() {
     finally { emCurso.current = false; setSalvando(false); }
   }
   const dados = estado.dados;
+  const temFiltros = Boolean(busca.trim() || perfil);
   return <div className="admin-page">
     <div className="page-heading"><div><div className="eyebrow">{usuario.empresaNome || 'Sua empresa'}</div>
       <h1>Gerenciar usuários</h1><p>Gerencie os clientes e a equipe de suporte da sua empresa.</p></div>
@@ -111,7 +113,13 @@ export default function Administracao() {
                     {item.aprovado ? <UserX size={14} /> : <UserCheck size={14} />}{item.aprovado ? 'Desativar' : 'Ativar'}
                   </button>
                 </div> : <span className="admin-info">Conta administradora</span>}</td>
-              </tr>)}</tbody></table></div> : <EstadoConteudo mensagem="Nenhum usuário encontrado para os filtros selecionados." />}
+              </tr>)}</tbody></table></div> : page > 0
+            ? <EstadoListaVazia titulo="Nenhum usuário nesta página" mensagem="A lista pode ter mudado. Volte à primeira página para consultar os usuários."
+                onPrimeiraPagina={() => setPage(0)} />
+            : <EstadoListaVazia filtrado={temFiltros}
+                titulo={temFiltros ? 'Nenhum usuário para os filtros' : 'Nenhum usuário cadastrado'}
+                mensagem={temFiltros ? 'Altere a busca ou limpe os filtros para consultar a equipe.' : 'Cadastre a equipe em Novo usuário para começar.'}
+                onLimpar={() => { setBusca(''); setPerfil(''); setPage(0); }} />}
           <footer className="chamados-rodape"><span>{dados.totalElements} {dados.totalElements === 1 ? 'usuário' : 'usuários'}</span><nav className="chamados-paginacao" aria-label="Paginação de usuários">
             <button type="button" disabled={page === 0} onClick={() => setPage(p => p - 1)}>Anterior</button>
             <span>Página {page + 1} de {Math.max(1, dados.totalPages)}</span>

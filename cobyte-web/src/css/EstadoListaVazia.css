@@ -1,0 +1,21 @@
+.estado-lista-vazia {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 32px 20px;
+  text-align: center;
+  color: #526176;
+}
+.estado-lista-vazia > svg { color: #64748b; flex-shrink: 0; }
+.estado-lista-vazia h3 {
+  margin: 0;
+  font: 600 17px/1.4 var(--font-body);
+  color: #172b4d;
+}
+.estado-lista-vazia p {
+  margin: 0;
+  max-width: 540px;
+  font: 400 14px/1.6 var(--font-body);
+}
+.estado-lista-vazia button { margin-top: 4px; min-height: 42px; max-width: 100%; }

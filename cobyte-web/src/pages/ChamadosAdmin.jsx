@@ -5,7 +5,6 @@ import api from '../services/api';
 import { useListaChamados } from '../hooks/useListaChamados';
 import { useEstadoUrl } from '../hooks/useEstadoUrl';
 import { excluirChamadosEmLote } from '../utils/exclusaoChamados';
-import EstadoConteudo from '../components/common/EstadoConteudo';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import TabelaChamados from '../components/ticket/TabelaChamados';
 import '../css/ChamadosAdmin.css';
@@ -76,9 +75,11 @@ export default function ChamadosAdmin() {
       </details>}
     </div>}
 
-    {error && <EstadoConteudo tipo="erro" mensagem={error} onTentar={() => setTentativa(v => v + 1)} />}
     {<TabelaChamados
       remoto={remoto} carregando={loading}
+      erro={error} onTentar={() => setTentativa(v => v + 1)}
+      tituloVazio="Nenhum chamado cadastrado"
+      mensagemVazia="Os chamados da sua empresa aparecerão aqui quando forem criados."
       tickets={disponiveis}
       query={busca} onSearch={setBusca} ocultarEmpresa todosStatus rotaBase="/admin/chamados" tamanhoPagina={20}
       titulo="Chamados para gerenciamento"

@@ -1,3 +1,4 @@
+import EstadoListaVazia from '../components/common/EstadoListaVazia';
 import { useEffect, useRef, useState } from 'react';
 import { Building2, Plus, UserCheck, UserPlus } from 'lucide-react';
 import FormModal from '../components/common/FormModal';
@@ -99,7 +100,10 @@ export default function EmpresasContratantes() {
                 <td><span className={'admin-badge ' + (e.ativa ? 'admin-badge-ativa' : 'admin-badge-inativa')}>{e.ativa ? 'Ativa' : 'Inativa'}</span></td>
                 <td>{e.administradorDefinido ? <span className="admin-badge admin-badge-ativa admin-editar"><UserCheck size={15} aria-hidden="true" /> Administrador definido</span>
                   : <button type="button" className="secondary-button admin-editar" disabled={salvando || !e.ativa} aria-label={'Criar administrador inicial de ' + e.nome} onClick={() => { setErro(''); setSelecionada(e); }}><UserPlus size={16} /> Definir administrador</button>}</td>
-              </tr>)}</tbody></table></div> : <EstadoConteudo mensagem="Nenhuma empresa cadastrada. Comece em Nova empresa." />}
+              </tr>)}</tbody></table></div> : <EstadoListaVazia
+                titulo={page > 0 ? 'Nenhuma empresa nesta página' : 'Nenhuma empresa cadastrada'}
+                mensagem={page > 0 ? 'Volte à primeira página para consultar as empresas disponíveis.' : 'Cadastre a primeira empresa em Nova empresa.'}
+                onPrimeiraPagina={page > 0 ? () => atualizarPagina(0) : undefined} />}
           <footer className="chamados-rodape"><span>{dados.totalElements} {dados.totalElements === 1 ? 'empresa' : 'empresas'}</span><nav className="chamados-paginacao" aria-label="Paginação de empresas">
             <button type="button" disabled={page === 0} onClick={() => atualizarPagina(page - 1)}>Anterior</button>
             <span>Página {page + 1} de {Math.max(1, dados.totalPages)}</span><button type="button" disabled={page + 1 >= dados.totalPages} onClick={() => atualizarPagina(page + 1)}>Próxima</button>

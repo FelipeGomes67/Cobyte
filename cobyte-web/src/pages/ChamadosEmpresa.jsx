@@ -1,4 +1,3 @@
-import EstadoConteudo from "../components/common/EstadoConteudo";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useAutenticacao } from "../hooks/useAuth";
@@ -36,16 +35,10 @@ export default function ChamadosEmpresa() {
           Novo chamado
         </Link>
       </div>
-      {dados.erro && (
-        <EstadoConteudo
-          tipo="erro"
-          mensagem={dados.erro}
-          onTentar={() => definirTentativa((v) => v + 1)}
-        />
-      )}
       {(
         <TabelaChamados
           remoto={remoto} carregando={loading} tamanhoPagina={20}
+          erro={dados.erro} onTentar={() => definirTentativa(v => v + 1)}
           ocultarEmpresa
           tickets={chamados}
           query={busca}

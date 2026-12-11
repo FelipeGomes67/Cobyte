@@ -1,3 +1,6 @@
+import EstadoConteudo from '../common/EstadoConteudo';
+import EstadoListaVazia from '../common/EstadoListaVazia';
+import { temFiltrosChamados } from '../../utils/filtrosLista';
 import { useEstadoUrl } from '../../hooks/useEstadoUrl';
 import { correspondeFiltroSla } from '../../utils/sla';
 import { correspondeTecnico, opcoesTecnicos } from '../../utils/filtroTecnicos';
@@ -27,11 +30,12 @@ function diaLocal(valor) {
   return [instante.getFullYear(), String(instante.getMonth() + 1).padStart(2, '0'), String(instante.getDate()).padStart(2, '0')].join('-');
 }
 
-export default function TabelaChamados({ tickets = [], query, onSearch, titulo = 'Solicitações', rotaBase = '/chamados', historico = false, porPrioridade = false, ocultarFiltroResponsavel = false, ocultarEmpresa = false, todosStatus = false, renderAcao, vincularCodigo = true, permitirDetalhes = true, tamanhoPagina = 0, selecao = null, remoto = null, carregando = false }) {
+export default function TabelaChamados({ tickets = [], query, onSearch, titulo = 'Solicitações', rotaBase = '/chamados', historico = false, porPrioridade = false, ocultarFiltroResponsavel = false, ocultarEmpresa = false, todosStatus = false, renderAcao, vincularCodigo = true, permitirDetalhes = true, tamanhoPagina = 0, selecao = null, remoto = null, carregando = false, erro = null, onTentar, tituloVazio = 'Nenhum chamado ativo', mensagemVazia = 'Não há chamados em andamento na sua empresa.' }) {
   const navegar = useNavigate();
   const [filtros, setFiltros] = useEstadoUrl('filtros', filtrosIniciais);
   const [paginaTexto, setPaginaTexto] = useEstadoUrl('pagina', '1');
   const [avancado, setAvancado] = useEstadoUrl('avancado', false);
+  const temFiltros = temFiltrosChamados(query, filtros, { ocultarEmpresa, ocultarFiltroResponsavel });
   const painelId = useId();
   const ajudaSelecaoId = useId();
   const [, setParametros] = useSearchParams();
@@ -154,14 +158,26 @@ export default function TabelaChamados({ tickets = [], query, onSearch, titulo =
         <td>{t.slaTempoRestanteFormatado || '—'}</td><td><ChamadoBadge valor={t.status} /></td>
         <td>{renderAcao ? renderAcao(t) : permitirDetalhes ? <Link aria-label={"Ver detalhes do chamado " + (t.protocolo || t.id)} className="chamado-ver-detalhes" to={rotaBase + '/' + encodeURIComponent(t.id)}>Ver detalhes</Link> : null}</td>
       </tr>)}</tbody>
-    </table></div>{carregando && <div className="empty-state" role="status">Carregando chamados...</div>}{!carregando && !filtrados.length && <div className="empty-state">Nenhum chamado encontrado.</div>}
-    <footer className="chamados-rodape">
+    </table></div>
+    {carregando && <div className="empty-state" role="status">Carregando chamados...</div>}
+    {!carregando && erro && <EstadoConteudo tipo="erro" titulo={tickets.length ? "Não foi possível atualizar os chamados" : "Não foi possível carregar os chamados"} mensagem={erro} onTentar={onTentar} />}
+    {!carregando && !erro && !filtrados.length && (
+      pagina > 1
+        ? <EstadoListaVazia titulo="Nenhum chamado nesta página"
+            mensagem="A lista pode ter mudado. Volte à primeira página para consultar os registros disponíveis."
+            onPrimeiraPagina={() => setPaginaTexto('1')} />
+        : <EstadoListaVazia filtrado={temFiltros}
+            titulo={temFiltros ? undefined : tituloVazio}
+            mensagem={temFiltros ? undefined : mensagemVazia}
+            onLimpar={limparFiltros} />
+    )}
+    {(!erro || visiveis.length > 0) && <footer className="chamados-rodape">
       <span aria-live="polite">Mostrando {filtrados.length ? inicio + 1 : 0}–{inicio + visiveis.length} de {remoto ? remoto.totalElements : filtrados.length} chamados{!remoto && filtrados.length !== tickets.length ? ' (' + tickets.length + ' no total)' : ''}</span>
       {tamanhoPagina > 0 && <nav className="chamados-paginacao" aria-label="Paginação dos chamados">
-        <button type="button" disabled={pagina === 1} onClick={() => setPaginaTexto(String(pagina - 1))}>Anterior</button>
+        <button type="button" disabled={carregando || pagina === 1} onClick={() => setPaginaTexto(String(pagina - 1))}>Anterior</button>
         <span>Página {pagina} de {totalPaginas}</span>
-        <button type="button" disabled={pagina === totalPaginas} onClick={() => setPaginaTexto(String(pagina + 1))}>Próxima</button>
+        <button type="button" disabled={carregando || pagina >= totalPaginas} onClick={() => setPaginaTexto(String(pagina + 1))}>Próxima</button>
       </nav>}
-    </footer></section>
+    </footer>}</section>
   </div>;
 }
