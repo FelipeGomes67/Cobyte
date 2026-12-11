@@ -194,7 +194,7 @@ export default function SettingsPage() {
                   Confirmar nova senha
                   <input
                     name="confirmPassword"
-                    type={showPassword ? "text" : "password"}
+                    type="password"
                     autoComplete="new-password"
                     minLength="8"
                     maxLength="72"
