@@ -323,7 +323,7 @@ export default function FormularioNovoChamado({ modoInicial = 'texto' }) {
     <div className="novo-chamado-container" inert={enviando}>
       <header className="novo-chamado-header">
         <span className="subtitulo-app">Suporte Cobyte</span>
-        <h1>Novo Chamado</h1>
+        <h1>Novo chamado</h1>
         <p className="descricao-pagina">
           Descreva o seu problema por Áudio ou Texto. A nossa Inteligência Artificial cuidará do resto.
         </p>

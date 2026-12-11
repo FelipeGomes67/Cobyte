@@ -24,10 +24,10 @@ const pageNames = {
   '/admin/empresa': 'Configurações da empresa',
   '/super-admin/empresas': 'Empresas contratantes',
   '/dashboard': 'Dashboard',
-  '/chamados': 'Chamados abertos',
-  '/todos-chamados': 'Chamados abertos',
-  '/meus-chamados': 'Meus chamados',
-  '/chamados-empresa': 'Chamados abertos',
+  '/chamados': 'Chamados ativos',
+  '/todos-chamados': 'Chamados ativos',
+  '/meus-chamados': 'Meus chamados ativos',
+  '/chamados-empresa': 'Chamados ativos',
   '/historico': 'Chamados finalizados',
   '/relatorios': 'Relatórios',
   '/configuracoes': 'Configurações',
@@ -58,7 +58,7 @@ export default function AppLayout() {
   const ehDetalheChamado = /^\/(dashboard|chamado|chamados|chamados-empresa|meus-chamados|historico|admin\/chamados)\/[^/]+\/?$/.test(location.pathname)
     && location.pathname.replace(/\/$/, '') !== '/chamados/novo'
     && location.pathname.replace(/\/$/, '') !== '/novo-chamado';
-  const title = ehDetalheChamado ? 'Detalhes' : (location.pathname === '/chamados' && user?.perfil === 'CLIENTE' ? 'Meus chamados' : pageNames[location.pathname]) || 'Central de Suporte';
+  const title = ehDetalheChamado ? 'Detalhes' : (location.pathname === '/chamados' && user?.perfil === 'CLIENTE' ? 'Meus chamados ativos' : pageNames[location.pathname]) || 'Central de Suporte';
 
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return;

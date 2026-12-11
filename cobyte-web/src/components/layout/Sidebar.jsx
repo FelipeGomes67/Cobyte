@@ -66,7 +66,7 @@ export default function Sidebar({ sidebarRef, mobile, inert, open, onNavigate, u
           active: currentPath === '/dashboard',
         },
         {
-          label: 'Chamados abertos',
+          label: 'Chamados ativos',
           to: '/chamados',
           Icon: Ticket,
           active:
@@ -75,7 +75,7 @@ export default function Sidebar({ sidebarRef, mobile, inert, open, onNavigate, u
             currentPath !== '/novo-chamado',
         },
         {
-          label: 'Meus chamados',
+          label: 'Meus chamados ativos',
           to: '/meus-chamados',
           Icon: FileText,
           active: currentPath === '/meus-chamados',
@@ -109,22 +109,22 @@ export default function Sidebar({ sidebarRef, mobile, inert, open, onNavigate, u
       ...(ehCliente
         ? [
           {
-            label: 'Chamados abertos',
-            to: '/chamados-empresa',
-            Icon: Ticket,
-            active: currentPath.startsWith('/chamados-empresa'),
-          },
-          {
-            label: 'Fazer Chamado',
+            label: 'Novo chamado',
             to: '/chamados/novo',
             Icon: PlusCircle,
             active:
               currentPath === '/chamados/novo' || currentPath === '/novo-chamado',
           },
+          {
+            label: 'Chamados ativos',
+            to: '/chamados-empresa',
+            Icon: Ticket,
+            active: currentPath.startsWith('/chamados-empresa'),
+          },
         ]
         : []),
       {
-        label: 'Meus chamados',
+        label: 'Meus chamados ativos',
         to: '/chamados',
         Icon: FileText,
         active:

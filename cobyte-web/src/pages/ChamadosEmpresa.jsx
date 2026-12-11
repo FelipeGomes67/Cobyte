@@ -25,7 +25,7 @@ export default function ChamadosEmpresa() {
       <div className="page-heading">
         <div>
           <div className="eyebrow">Central de Suporte</div>
-          <h1>Chamados abertos</h1>
+          <h1>Chamados ativos</h1>
           <p>
             {nomeEmpresa
               ? `Acompanhe os chamados em andamento de ${nomeEmpresa}, incluindo os de outros solicitantes.`
@@ -50,7 +50,7 @@ export default function ChamadosEmpresa() {
           tickets={chamados}
           query={busca}
           onSearch={definirBusca}
-          titulo="Chamados abertos"
+          titulo="Chamados ativos"
           rotaBase="/chamados-empresa"
         />
       )}

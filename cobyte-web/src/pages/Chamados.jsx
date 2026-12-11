@@ -40,8 +40,8 @@ export function TicketsPage({ mode }) {
     mode === "history"
       ? "Chamados finalizados"
       : mode === "mine" || !ehSuporte
-        ? "Meus chamados"
-        : "Chamados abertos";
+        ? "Meus chamados ativos"
+        : "Chamados ativos";
 
   const description = mode === "history"
     ? "Consulte os chamados resolvidos, fechados e cancelados da sua empresa."
