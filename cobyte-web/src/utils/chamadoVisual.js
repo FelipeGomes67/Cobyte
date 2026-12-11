@@ -16,12 +16,12 @@ export const CORES_STATUS_CSS = Object.fromEntries(Object.entries(STATUS_VISUAL)
 }));
 
 export const PRIORIDADE_VISUAL = {
-  CANCELADO: STATUS_VISUAL.CANCELADO,
   CRITICA: { nome: 'Crítica', cor: '#991b1b', fundo: '#fecaca' },
   ALTA: { nome: 'Alta', cor: '#9a3412', fundo: '#fed7aa' },
   MEDIA: { nome: 'Média', cor: '#713f12', fundo: '#fef08a' },
   BAIXA: { nome: 'Baixa', cor: '#075985', fundo: '#e0f2fe' },
   MELHORIA: { nome: 'Melhoria', cor: '#581c87', fundo: '#f3e8ff' },
+  CANCELADO: STATUS_VISUAL.CANCELADO,
 };
 
 export function normalizarCodigo(valor) {
