@@ -1,3 +1,4 @@
+import ConfirmDialog from '../components/common/ConfirmDialog';
 import EstadoConteudo from '../components/common/EstadoConteudo';
 import AvaliacaoAtendimento from '../components/ticket/AvaliacaoAtendimento';
 import AvatarUsuario from '../components/layout/AvatarUsuario';
@@ -11,6 +12,7 @@ import { criarControleDetalheChamado } from '../utils/controleDetalheChamado';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
+  CircleCheck,
   Sparkles,
   Download,
   Image,
@@ -130,6 +132,8 @@ function calcularTempoRestanteSla(prazoResolucao, slaViolado, slaTempoRestanteFo
 }
 
 function PainelIa({ chamado }) {
+  const { usuario } = useAutenticacao();
+  if (!['SUPORTE', 'ADMIN'].includes(usuario?.perfil)) return null;
   const classificacao = chamado?.classificacaoIa || {};
   const tituloSugerido = chamado?.tituloGeradoIa?.trim() || classificacao.tituloGeradoIa?.trim();
   const justificativa = chamado?.justificativaIa || classificacao.justificativa;
@@ -870,13 +874,16 @@ function DetalhesEmAtendimento({
 function DetalhesEncerrados({ chamado, aoVoltar, onNovaMensagem, onReabrir, reabrindo, onChamadoAtualizado }) {
   const { usuario } = useAutenticacao();
   const [fechando, setFechando] = useState(false);
+  const [confirmacaoFechamento, setConfirmacaoFechamento] = useState(false);
   const [erroFechamento, setErroFechamento] = useState('');
   const resolvido = chamado?.statusRaw === 'RESOLVIDO' || chamado?.status === 'Resolvido';
   async function confirmarResolucao() {
+    if (fechando || !confirmacaoFechamento || !resolvido || usuario?.perfil !== 'CLIENTE') return;
     setFechando(true);
     setErroFechamento('');
     try {
       const atualizado = await alterarStatus(chamado.id, 'FECHADO');
+      setConfirmacaoFechamento(false);
       onChamadoAtualizado?.(atualizado);
     } catch (erro) {
       setErroFechamento(erro.message);
@@ -895,6 +902,16 @@ function DetalhesEncerrados({ chamado, aoVoltar, onNovaMensagem, onReabrir, reab
 
   return (
     <div className="history-page-shell">
+      <ConfirmDialog
+        open={confirmacaoFechamento && resolvido && usuario?.perfil === 'CLIENTE'}
+        title="Confirmar resolução e fechar o chamado?"
+        message={erroFechamento || "Confirme que o problema foi resolvido. Ao fechar, este chamado não poderá mais ser reaberto."}
+        confirmLabel={fechando ? 'Fechando...' : 'Sim, fechar chamado'}
+        Icone={CircleCheck}
+        busy={fechando}
+        onConfirm={confirmarResolucao}
+        onCancel={() => { if (!fechando) setConfirmacaoFechamento(false); }}
+      />
       <button type="button" className="ticket-back-link" onClick={aoVoltar}>
         <ArrowLeft size={14} aria-hidden="true" /> Voltar à tela anterior
       </button>
@@ -971,7 +988,7 @@ function DetalhesEncerrados({ chamado, aoVoltar, onNovaMensagem, onReabrir, reab
               </section>}
               {erroFechamento && <p role="alert">{erroFechamento}</p>}
               {resolvido && usuario?.perfil === 'CLIENTE' && <button type="button"
-                className="primary-button wide-button" disabled={fechando} onClick={confirmarResolucao}>
+                className="primary-button wide-button" disabled={fechando} onClick={() => { setErroFechamento(''); setConfirmacaoFechamento(true); }}>
                 {fechando ? 'Fechando...' : 'Confirmar resolução e fechar'}
               </button>}
               {onReabrir && resolvido && (
